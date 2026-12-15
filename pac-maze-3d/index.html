@@ -1,0 +1,5436 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+<script id="cos-spark">
+// SPDX-FileCopyrightText: 2026 Thomas Steiner
+// SPDX-License-Identifier: Apache-2.0
+
+// Routes the Unity Studio player files and the game assets of a Unity Spark
+// game through the Cross-Origin Storage (COS) API. Every Spark game on the
+// same player version ships byte-identical player files, so once one game has
+// stored them, any other game on any origin gets them from COS without a
+// network request.
+//
+// `scripts/build.mjs` inlines this file into the game's `index.html` and
+// replaces `__COS_SPARK_FILES__` with a map from each file's path (relative
+// to the game's folder) to the SHA-256 hash of its content and its MIME type.
+//
+// The player calls `cosSpark.url()` for the files it loads through `<script>`,
+// `import()`, and `createUnityInstance()`. The game assets go through
+// `fetch()`, which this file wraps.
+
+(() => {
+  const FILES = {"Build/unity-studio.loader.js":{"hash":"98d8af65d073d31ac05f2d8f95e4459343698ed86787db7e8b311ee6836af797","type":"text/javascript","size":28470},"Build/unity-studio.framework.js":{"hash":"0bc2ef6e9f45efb38154c9805435950cd8c54cf265d9a2892bf62e6ed3441d14","type":"text/javascript","size":414218},"Build/unity-studio.wasm":{"hash":"b54c88809d36748b2e083f8f7b7adcddc8a25be728be0c494cb985a834a74da4","type":"application/wasm","size":33464034},"Build/unity-studio.data":{"hash":"3a4a8801c5b239e1e4f57eefd1bf81b88cf13f12e2a0e879021cf77fc065bc33","type":"application/octet-stream","size":16710342},"gpu-monitor.js":{"hash":"2896d905ec5790171430169940c790b22890e6ce7b16ffe331b6f854db71af4e","type":"text/javascript","size":25955},"assets/0399dccbddc3d8fc6b5495234c2faabbde33470095d4f2f55a7955d02c30e5fa.br":{"hash":"0399dccbddc3d8fc6b5495234c2faabbde33470095d4f2f55a7955d02c30e5fa","type":"application/octet-stream","size":699536},"assets/15993374cb25b479adb58d4956cd5a78f24f21abca8e0049732bbe77f4d735e1.br":{"hash":"15993374cb25b479adb58d4956cd5a78f24f21abca8e0049732bbe77f4d735e1","type":"application/octet-stream","size":197168},"assets/1be4861b2eacf90c29c7432784128815727486f9a4b71b27c54db990af0971a2.br":{"hash":"1be4861b2eacf90c29c7432784128815727486f9a4b71b27c54db990af0971a2","type":"application/octet-stream","size":50356},"assets/1eb6d5393f48f6c0da585434a10ece0711f7d7e58ab5aa9f88300b997c51939b.br":{"hash":"1eb6d5393f48f6c0da585434a10ece0711f7d7e58ab5aa9f88300b997c51939b","type":"application/octet-stream","size":34930},"assets/273a31f0f2096c3a170eeb240f308bd90c3e3bcae00c3069eff407e6774418a7.br":{"hash":"273a31f0f2096c3a170eeb240f308bd90c3e3bcae00c3069eff407e6774418a7","type":"application/octet-stream","size":2005681},"assets/277ee6c6a72bd35cc069fc4e555efd6133b4fbc061efbf50fef35e5025e9dd43.br":{"hash":"277ee6c6a72bd35cc069fc4e555efd6133b4fbc061efbf50fef35e5025e9dd43","type":"application/octet-stream","size":787008},"assets/27fdd552a90fe23edfd9a6162ac2826dbd4472bed04ce6154f0d6974111880e6.br":{"hash":"27fdd552a90fe23edfd9a6162ac2826dbd4472bed04ce6154f0d6974111880e6","type":"application/octet-stream","size":639355},"assets/2f2878d79d3190d7da19b3fe5aaa2b9e68233895459915505c24fc3afd6cde70.br":{"hash":"2f2878d79d3190d7da19b3fe5aaa2b9e68233895459915505c24fc3afd6cde70","type":"application/octet-stream","size":651008},"assets/30e2078e7c8a0f41208f848e6a640a9ad43bb518008cd616282dbc23bd4bc455":{"hash":"30e2078e7c8a0f41208f848e6a640a9ad43bb518008cd616282dbc23bd4bc455","type":"application/octet-stream","size":75808},"assets/41ceeaa24a7ecda662f66c2513d4e1f64006a3352c7c245b8a0de43e473b8a8b.br":{"hash":"41ceeaa24a7ecda662f66c2513d4e1f64006a3352c7c245b8a0de43e473b8a8b","type":"application/octet-stream","size":4435559},"assets/4348f1561baf19654f232252f179e3e247a8d0b34302f69670512c95ad8e3501.br":{"hash":"4348f1561baf19654f232252f179e3e247a8d0b34302f69670512c95ad8e3501","type":"application/octet-stream","size":2796720},"assets/497f60f406c580aa308d8a297221e48a818ae52bbdaad009135b21de9d2bbaaa.br":{"hash":"497f60f406c580aa308d8a297221e48a818ae52bbdaad009135b21de9d2bbaaa","type":"application/octet-stream","size":1648723},"assets/5b57f6b19357eec621d4d9e8b3724c91df2a45c9de7a45d93a3e1bdfaa0364f0.br":{"hash":"5b57f6b19357eec621d4d9e8b3724c91df2a45c9de7a45d93a3e1bdfaa0364f0","type":"application/octet-stream","size":699536},"assets/61dd70d5c327bca49024c8149db164e72e9cc716e5ae7f605700c108955f9a57.br":{"hash":"61dd70d5c327bca49024c8149db164e72e9cc716e5ae7f605700c108955f9a57","type":"application/octet-stream","size":1628903},"assets/65a992b9a48818f0b40eafea00536e0eaf29205275497cca56287857880c40eb.br":{"hash":"65a992b9a48818f0b40eafea00536e0eaf29205275497cca56287857880c40eb","type":"application/octet-stream","size":1349832},"assets/70bcc1690901f0ec002df2dcf6722166433ddbda73502e745a75e02b3e5cab8b.br":{"hash":"70bcc1690901f0ec002df2dcf6722166433ddbda73502e745a75e02b3e5cab8b","type":"application/octet-stream","size":699536},"assets/753cb7ac792383e44736ec7d760414253e2535da67415469e8144f8fa2376bb7.br":{"hash":"753cb7ac792383e44736ec7d760414253e2535da67415469e8144f8fa2376bb7","type":"application/octet-stream","size":12848},"assets/7a5640408ec37063bd9deb745f89d8e3d3605500b909160767c7a646b9a4bc12.br":{"hash":"7a5640408ec37063bd9deb745f89d8e3d3605500b909160767c7a646b9a4bc12","type":"application/octet-stream","size":4259970},"assets/82a16b0d2fad153474738ed99ac29c80f68f431a5936ee7e9a7131d193228790.br":{"hash":"82a16b0d2fad153474738ed99ac29c80f68f431a5936ee7e9a7131d193228790","type":"application/octet-stream","size":2149880},"assets/8878cf4926eb53916913ee9673bc002b343ed396bb5012eba7f402c938f71398.br":{"hash":"8878cf4926eb53916913ee9673bc002b343ed396bb5012eba7f402c938f71398","type":"application/octet-stream","size":49744},"assets/892532d4374ca239ad3adfa12a350d96473c3027c1c72cfe387c51afa0189eb6.br":{"hash":"892532d4374ca239ad3adfa12a350d96473c3027c1c72cfe387c51afa0189eb6","type":"application/octet-stream","size":308352},"assets/8e17c3882f00058021aa02a9410ec53082a785099b8e73f06ccb460c0baf5e9b.br":{"hash":"8e17c3882f00058021aa02a9410ec53082a785099b8e73f06ccb460c0baf5e9b","type":"application/octet-stream","size":2796720},"assets/92c2ed187506a0d4207106c0f49543a1d31fa763fff240a913bd5396983bf392.br":{"hash":"92c2ed187506a0d4207106c0f49543a1d31fa763fff240a913bd5396983bf392","type":"application/octet-stream","size":49680},"assets/9b201b49e61752ade51560490671a4da71e1828da7655e0b561747c482a6f4a3.br":{"hash":"9b201b49e61752ade51560490671a4da71e1828da7655e0b561747c482a6f4a3","type":"application/octet-stream","size":51044},"assets/9d14ee81da770bd5edb03ba8b1c7a6a9b0e6e7b6edf7a95ae1053c633efc8370.br":{"hash":"9d14ee81da770bd5edb03ba8b1c7a6a9b0e6e7b6edf7a95ae1053c633efc8370","type":"application/octet-stream","size":1171337},"assets/a95c7d378ccdd46cf32b1c7dcb59768e1a4314f490985f89df7884be9e2bc0f0.br":{"hash":"a95c7d378ccdd46cf32b1c7dcb59768e1a4314f490985f89df7884be9e2bc0f0","type":"application/octet-stream","size":39842},"assets/astc1024_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"c50d5ef2cb7111ed3e14f2fff33046b59b192ab516d40ef0a3999f770e6f9a86","type":"model/gltf-binary","size":7168976},"assets/astc256_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"081cb4ea36a7b71ee7e0b41ee63b74ba16ea5d63d9d31874094c653ff5fad8ba","type":"model/gltf-binary","size":4219416},"assets/astc512_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"7e69dd5a60df26160703d09221b770ceec97a6f51583a6d5b736ff23ed5de16a","type":"model/gltf-binary","size":4809528},"assets/c14e22fc6b5340f70777f0a6ae3fca7a031f13c0ad9dd08ca32fa990f010f312.br":{"hash":"c14e22fc6b5340f70777f0a6ae3fca7a031f13c0ad9dd08ca32fa990f010f312","type":"application/octet-stream","size":1478837},"assets/c17d15f6c73500dde6667754ca97aaf5dcb06f551532d33f39224892e67de683.br":{"hash":"c17d15f6c73500dde6667754ca97aaf5dcb06f551532d33f39224892e67de683","type":"application/octet-stream","size":51838},"assets/cd550429304503a6325d5516b01d77a6e169d26a70757f65d2cd5a6f023fbaeb.br":{"hash":"cd550429304503a6325d5516b01d77a6e169d26a70757f65d2cd5a6f023fbaeb","type":"application/octet-stream","size":3281184},"assets/cf1cfed22aee10fa25a482d4db5d86d8162c9ff3adf1f3c16221709f6578be7a.br":{"hash":"cf1cfed22aee10fa25a482d4db5d86d8162c9ff3adf1f3c16221709f6578be7a","type":"application/octet-stream","size":603914},"assets/d0a9d8d5994a7c76d0b1d3b0ee350a1e02efb3e5e032be84409b69be3c64610e.br":{"hash":"d0a9d8d5994a7c76d0b1d3b0ee350a1e02efb3e5e032be84409b69be3c64610e","type":"application/octet-stream","size":197216},"assets/d22d9841b245524631e9f77ba44aa7ce866746e45b4a4e3c3e76424e76d33598.br":{"hash":"d22d9841b245524631e9f77ba44aa7ce866746e45b4a4e3c3e76424e76d33598","type":"application/octet-stream","size":2043857},"assets/da2541a95883ef043faa090a45652c34304aad747032f3d9a9c4e1af917f786f.br":{"hash":"da2541a95883ef043faa090a45652c34304aad747032f3d9a9c4e1af917f786f","type":"application/octet-stream","size":2796720},"assets/dxt1024_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"b82b62faffcc1ffdf168116ca9edd53b123acb2d6af1474efe808df7cb3605ab","type":"model/gltf-binary","size":16606176},"assets/dxt256_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"ec6b816d807d47b6d9a60093bd4e42dab5f71023a0ffb6c0dc283747c8c69fb1","type":"model/gltf-binary","size":4809240},"assets/dxt512_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2.br":{"hash":"672c779cc57869d8124c493b8eb2e9b504d6738642cab278c62d45c4436f5d67","type":"model/gltf-binary","size":7168832},"assets/ea1baec4678c718e03dec73c777abd9d38f865c62ed27dbd2da15f802dbdc133.br":{"hash":"ea1baec4678c718e03dec73c777abd9d38f865c62ed27dbd2da15f802dbdc133","type":"application/octet-stream","size":913536},"assets/edefdb00e2ef5c217d0537150e5b21797e9607a8553b847692056a35fdbc4db6.br":{"hash":"edefdb00e2ef5c217d0537150e5b21797e9607a8553b847692056a35fdbc4db6","type":"application/octet-stream","size":39349},"assets/f0a3a3554219ec2e92aa0e87201df657dbbe4bcf14df542d70c934b15df3f006":{"hash":"f0a3a3554219ec2e92aa0e87201df657dbbe4bcf14df542d70c934b15df3f006","type":"image/png","size":474314},"assets/f941c5bc7a815db4f638cdd177ada4c3287bd266cd21fedc0a2841f100127b38.br":{"hash":"f941c5bc7a815db4f638cdd177ada4c3287bd266cd21fedc0a2841f100127b38","type":"application/octet-stream","size":50518},"assets/fe12c6cf7af38d8caeef1001317273348e7136a7bc5e53d7d3608b1aa591898c.br":{"hash":"fe12c6cf7af38d8caeef1001317273348e7136a7bc5e53d7d3608b1aa591898c","type":"application/octet-stream","size":36674},"assets/ff0dffdf428fc7017a7320bf82bbc6d9c765dc590fdda798d362dd33558d5608.br":{"hash":"ff0dffdf428fc7017a7320bf82bbc6d9c765dc590fdda798d362dd33558d5608","type":"application/octet-stream","size":1229952},"assets/glbmeta_cb5cbf910e46e8f4c99144659a3aa777fc4cc6fe33622c849623d9f6f69acac2":{"hash":"ae4ca532c96e07d5e289d2771fee57d0c94f06930b5cc21360b999f54c92aaf5","type":"application/octet-stream","size":7843}};
+
+  // Same as the player's `bundleBase`: the folder that holds `index.html`.
+  const base = new URL('.', location.href);
+  const nativeFetch = window.fetch.bind(window);
+
+  let cos =
+    typeof navigator.crossOriginStorage?.getFileHandle === 'function'
+      ? navigator.crossOriginStorage
+      : undefined;
+  let canStore = true;
+
+  const stats = { hits: [], misses: [], stored: [] };
+
+  // The COS extension, like the API Chrome plans to ship, allows each
+  // top-level site 16 lookups a week that could reveal what another site
+  // stored, and answers lookups over that budget as misses. Lookups of files
+  // the site stored itself are free. So, like
+  // `vite-plugin-cross-origin-storage`, this only looks up the player files,
+  // the files this origin already stored (remembered in `localStorage`), and
+  // the first few assets the player asks for, which it needs before the game
+  // can start. Every other file comes from the network and goes into COS.
+  const STORED_KEY = 'cos-spark:stored';
+  const MAX_SPECULATIVE_LOOKUPS = 8;
+
+  const readStored = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORED_KEY) ?? '[]');
+      return new Set(Array.isArray(stored) ? stored : []);
+    } catch {
+      return new Set();
+    }
+  };
+
+  const rememberStored = (hash) => {
+    try {
+      const stored = readStored();
+      stored.delete(hash);
+      stored.add(hash);
+      localStorage.setItem(
+        STORED_KEY,
+        JSON.stringify([...stored].slice(-2048)),
+      );
+    } catch {}
+  };
+  const knownHashes = readStored();
+  let speculativeLookups = 0;
+
+  // Texture variants the GPU doesn't use are never requested, so the budget
+  // goes to assets in the order the player asks for them.
+  const shouldLookUp = (path) => {
+    if (!path.startsWith('assets/') || knownHashes.has(FILES[path].hash)) {
+      return true;
+    }
+    if (speculativeLookups >= MAX_SPECULATIVE_LOOKUPS) return false;
+    speculativeLookups++;
+    return true;
+  };
+
+  // COS calls run one at a time, like in `vite-plugin-cross-origin-storage`.
+  let queue = Promise.resolve();
+  const serial = (task) => {
+    const run = () => (cos ? task(cos) : Promise.resolve(undefined));
+    const result = queue.then(run, run);
+    queue = result.catch(() => {});
+    return result;
+  };
+
+  // A denied permission turns COS off for the rest of the page's life.
+  const isDenied = (error) => {
+    if (error?.name !== 'NotAllowedError') return false;
+    cos = undefined;
+    return true;
+  };
+
+  const sri = (hex) =>
+    'sha256-' +
+    btoa(
+      String.fromCharCode(
+        ...hex.match(/../g).map((byte) => Number.parseInt(byte, 16)),
+      ),
+    );
+
+  const lookup = async (hash) => {
+    try {
+      const handle = await serial((storage) =>
+        storage.getFileHandle({ algorithm: 'SHA-256', value: hash }),
+      );
+      return await handle?.getFile();
+    } catch (error) {
+      if (error?.name !== 'NotFoundError' && !isDenied(error)) {
+        console.error('[cos-spark] lookup failed', error);
+      }
+    }
+  };
+
+  const store = async (path, hash, blob) => {
+    try {
+      const stored = await serial(async (storage) => {
+        if (!canStore) return false;
+        const handle = await storage.getFileHandle(
+          { algorithm: 'SHA-256', value: hash },
+          { create: true, origins: '*' },
+        );
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return true;
+      });
+      if (stored) {
+        stats.stored.push(path);
+        rememberStored(hash);
+      }
+    } catch (error) {
+      if (error?.name === 'QuotaExceededError') canStore = false;
+      else if (!isDenied(error))
+        console.error('[cos-spark] store failed', error);
+    }
+  };
+
+  // One load per file, however often the player asks for it.
+  const loads = new Map();
+
+  const load = (path) => {
+    if (!loads.has(path)) {
+      loads.set(
+        path,
+        (async () => {
+          const { hash, type } = FILES[path];
+          const file =
+            cos && shouldLookUp(path) ? await lookup(hash) : undefined;
+          if (file) {
+            stats.hits.push(path);
+            const blob = new Blob([file], { type });
+            // Storing a file found under another origin makes later lookups
+            // from this origin free.
+            if (!knownHashes.has(hash)) store(path, hash, blob);
+            return blob;
+          }
+          stats.misses.push(path);
+          // The integrity check guarantees that what lands in COS matches
+          // its hash.
+          const response = await nativeFetch(new URL(path, base), {
+            integrity: sri(hash),
+          });
+          if (!response.ok) {
+            throw new Error(
+              `[cos-spark] ${path}: ${response.status} ${response.statusText}`,
+            );
+          }
+          const blob = new Blob([await response.blob()], { type });
+          if (cos) store(path, hash, blob);
+          return blob;
+        })(),
+      );
+    }
+    return loads.get(path);
+  };
+
+  const pathOf = (url) => {
+    if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
+      return null;
+    }
+    const path = decodeURIComponent(url.pathname.slice(base.pathname.length));
+    return Object.hasOwn(FILES, path) ? path : null;
+  };
+
+  // Resolves `path` to a `blob:` URL of its content, or to its network URL
+  // when COS and the integrity-checked fetch both fail.
+  const url = async (path) => {
+    const fallback = new URL(path, base).href;
+    if (!Object.hasOwn(FILES, path)) return fallback;
+    try {
+      return URL.createObjectURL(await load(path));
+    } catch (error) {
+      console.error('[cos-spark]', error);
+      return fallback;
+    }
+  };
+
+  window.fetch = function (input, init) {
+    let path = null;
+    try {
+      path = pathOf(
+        new URL(input instanceof Request ? input.url : String(input), base),
+      );
+    } catch {}
+    if (!path) return nativeFetch(input, init);
+    return load(path).then(
+      (blob) =>
+        new Response(blob, {
+          status: 200,
+          headers: {
+            'content-type': blob.type,
+            'content-length': String(blob.size),
+          },
+        }),
+      // Let the player's own fetch, retries, and error handling take over.
+      () => nativeFetch(input, init),
+    );
+  };
+
+  const megabytes = (paths) =>
+    (
+      paths.reduce((sum, path) => sum + (FILES[path].size || 0), 0) / 1e6
+    ).toFixed(1);
+
+  const report = () => {
+    if (!cos) {
+      console.info('[cos-spark] Cross-Origin Storage is not available.');
+      return;
+    }
+    console.info(
+      `[cos-spark] ${stats.hits.length} files (${megabytes(stats.hits)} MB) from COS, ` +
+        `${stats.misses.length} files (${megabytes(stats.misses)} MB) from the network, ` +
+        `${stats.stored.length} stored in COS.`,
+    );
+  };
+
+  window.cosSpark = { url, stats, report, available: () => Boolean(cos) };
+})();
+</script><script data-play-bridge>
+(function () {
+  var parentOrigin = "https://play.unity.com";
+  var muted = false;
+  var gains = [];
+  var Original = window.AudioContext || window.webkitAudioContext;
+  if (Original) {
+    var connect = AudioNode.prototype.connect;
+    var gainFor = new WeakMap();
+    var Wrapped = function (options) {
+      var context = new Original(options);
+      var gain = context.createGain();
+      gain.gain.value = muted ? 0 : 1;
+      connect.call(gain, context.destination);
+      gainFor.set(context.destination, gain);
+      gains.push(gain);
+      return context;
+    };
+    Wrapped.prototype = Original.prototype;
+    AudioNode.prototype.connect = function (destination) {
+      var gain = gainFor.get(destination);
+      var args = Array.prototype.slice.call(arguments);
+      if (gain && this !== gain) args[0] = gain;
+      return connect.apply(this, args);
+    };
+    window.AudioContext = Wrapped;
+    if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
+  }
+  window.addEventListener('message', function (event) {
+    if (event.origin !== parentOrigin || !event.data) return;
+    if (event.data.event === 'mute.enable' || event.data.event === 'mute.disable') {
+      muted = event.data.event === 'mute.enable';
+      gains.forEach(function (gain) { gain.gain.value = muted ? 0 : 1; });
+    }
+  });
+  function ready() {
+    window.parent.postMessage({ event: 'ready', message: {} }, parentOrigin);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();
+</script>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Unity Spark</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <link rel="icon" href="favicon.ico" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .4s ease; }
+      #unity-canvas.ready { opacity: 1; }
+      #loading {
+        position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        background: #000; color: #e6e6e6;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        transition: opacity .4s ease;
+      }
+      #loading.hidden { opacity: 0; pointer-events: none; }
+      #loading svg { width: 280px; height: auto; opacity: .92; }
+      #backdrop {
+        position: absolute; inset: 0;
+        background: radial-gradient(circle at 50% 35%, #1b1b22 0%, #000 70%);
+        background-size: cover; background-position: center;
+      }
+      #backdrop.has-image::after {
+        content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .55);
+      }
+      #panel {
+        position: relative; display: flex; flex-direction: column;
+        align-items: center; gap: 20px; padding: 0 24px; text-align: center;
+      }
+      #name {
+        font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: #f5f5f5;
+        max-width: 32ch; overflow-wrap: anywhere;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+        overflow: hidden;
+      }
+      #name:empty { display: none; }
+      #bar { width: 220px; height: 4px; border-radius: 2px; background: #262626; overflow: hidden; }
+      #bar > div { width: 0%; height: 100%; background: #e6e6e6; transition: width .2s ease; }
+      #label { font-size: 13px; color: #9a9a9a; min-height: 16px; }
+      #label.failed { color: #e5787b; }
+      #stall:not([hidden]) { font-size: 13px; color: #9a9a9a; display: flex; align-items: center; gap: 8px; }
+      #stall button {
+        font: inherit; color: #e6e6e6; background: #262626;
+        border: 1px solid #3a3a3a; border-radius: 4px; padding: 4px 10px; cursor: pointer;
+      }
+      #shader-safe-mode:not([hidden]) {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+        display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+        padding: 6px 16px; background: #1b1b22; color: #e6e6e6;
+        font: 13px system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      #shader-safe-mode button {
+        font: inherit; color: #e6e6e6; background: #262626;
+        border: 1px solid #3a3a3a; border-radius: 4px; padding: 4px 10px; cursor: pointer;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #unity-canvas, #loading, #bar > div { transition: none; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+    <div id="loading">
+      <div id="backdrop"></div>
+      <div id="panel">
+        <svg viewBox="0 0 405 92" role="img" aria-label="Unity Spark" fill="#fff" xmlns="http://www.w3.org/2000/svg">
+          <path d="M277.52 66.9815C274.244 66.9815 271.407 66.4006 269.007 65.2389C266.607 64.0581 264.751 62.3917 263.436 60.2396C262.122 58.0875 261.465 55.5355 261.465 52.5836H266.722C266.722 55.6308 267.664 58.0114 269.55 59.7254C271.454 61.4394 274.111 62.2965 277.52 62.2965C280.624 62.2965 283.11 61.6204 284.976 60.2682C286.862 58.916 287.804 57.0972 287.804 54.8118C287.804 53.0406 287.166 51.6028 285.89 50.4982C284.614 49.3935 282.443 48.4603 279.377 47.6986L274.606 46.5273C270.264 45.4608 267.131 44.0324 265.208 42.2422C263.284 40.452 262.322 38.1094 262.322 35.2146C262.322 32.7578 262.922 30.6248 264.122 28.8155C265.341 26.9872 267.055 25.5684 269.264 24.559C271.473 23.5496 274.054 23.0449 277.006 23.0449C281.443 23.0449 284.976 24.2352 287.604 26.6158C290.252 28.9774 291.632 32.2055 291.747 36.3002H286.662C286.509 33.6339 285.557 31.5485 283.805 30.0439C282.053 28.5203 279.729 27.7585 276.835 27.7585C274.073 27.7585 271.807 28.4346 270.036 29.7868C268.283 31.12 267.407 32.8435 267.407 34.9575C267.407 36.6144 268.055 37.9666 269.35 39.0141C270.664 40.0425 272.864 40.9471 275.949 41.728L280.777 42.9278C284.929 43.9562 287.995 45.4132 289.976 47.2986C291.956 49.1841 292.947 51.6123 292.947 54.5833C292.947 57.0401 292.299 59.2017 291.004 61.0681C289.728 62.9345 287.928 64.3914 285.605 65.4389C283.3 66.4673 280.605 66.9815 277.52 66.9815ZM297.604 78.2371V36.1288H302.346V40.5853H302.403C303.375 38.8903 304.717 37.6333 306.431 36.8144C308.146 35.9764 309.983 35.5574 311.945 35.5574C314.573 35.5574 316.868 36.2145 318.83 37.5286C320.791 38.8427 322.315 40.6805 323.4 43.0421C324.486 45.3846 325.029 48.108 325.029 51.2123C325.029 54.2976 324.486 57.021 323.4 59.3826C322.315 61.7251 320.791 63.563 318.83 64.8961C316.868 66.2102 314.573 66.8672 311.945 66.8672C309.983 66.8672 308.193 66.4483 306.574 65.6103C304.955 64.7533 303.603 63.4582 302.518 61.7251H302.461V78.2371H297.604ZM311.202 62.4964C313.811 62.4964 315.944 61.5442 317.601 59.6397C319.277 57.7162 320.115 54.907 320.115 51.2123C320.115 47.5176 319.277 44.7085 317.601 42.785C315.944 40.8614 313.811 39.8997 311.202 39.8997C308.403 39.8997 306.174 40.9376 304.517 43.0135C302.88 45.0704 302.061 47.8033 302.061 51.2123C302.061 54.6214 302.88 57.3543 304.517 59.4112C306.174 61.468 308.403 62.4964 311.202 62.4964ZM341.056 66.8672C338.447 66.8672 336.152 66.2102 334.172 64.8961C332.21 63.563 330.686 61.7251 329.601 59.3826C328.515 57.021 327.972 54.2976 327.972 51.2123C327.972 48.108 328.515 45.3846 329.601 43.0421C330.686 40.6805 332.21 38.8427 334.172 37.5286C336.152 36.2145 338.447 35.5574 341.056 35.5574C343.018 35.5574 344.856 35.9764 346.57 36.8144C348.284 37.6333 349.626 38.8903 350.598 40.5853H350.655V36.1288H355.454V66.2959H350.655V61.7251H350.598C349.512 63.4582 348.141 64.7533 346.484 65.6103C344.827 66.4483 343.018 66.8672 341.056 66.8672ZM341.799 62.4964C344.599 62.4964 346.817 61.468 348.455 59.4112C350.112 57.3543 350.941 54.6214 350.941 51.2123C350.941 47.8033 350.112 45.0704 348.455 43.0135C346.817 40.9376 344.599 39.8997 341.799 39.8997C339.19 39.8997 337.047 40.8614 335.371 42.785C333.714 44.7085 332.886 47.5176 332.886 51.2123C332.886 54.907 333.714 57.7162 335.371 59.6397C337.047 61.5442 339.19 62.4964 341.799 62.4964ZM361.483 66.2959V36.1288H366.111V40.871H366.225C366.778 39.3093 367.654 38.0523 368.853 37.1001C370.053 36.1478 371.596 35.6717 373.481 35.6717C373.919 35.6717 374.319 35.6907 374.681 35.7288C375.062 35.7669 375.348 35.805 375.538 35.8431V40.6995C375.348 40.6424 374.976 40.5758 374.424 40.4996C373.891 40.4044 373.272 40.3567 372.567 40.3567C370.891 40.3567 369.434 40.9471 368.196 42.1279C366.958 43.3087 366.339 45.1751 366.339 47.7271V66.2959H361.483ZM378.596 66.2959V23.7305H383.452V49.6983H383.51L397.536 36.1288H403.821L390.537 49.0412L404.792 66.2959H398.622L386.823 52.0979L383.452 55.1546V66.2959H378.596Z"/>
+          <path d="M127.997 50.2757C127.997 54.5392 125.605 57.5751 120.566 57.5751C115.225 57.5751 113.012 54.7172 113.012 50.4537V24.4044H102.14V50.0883C102.14 60.255 108.276 66.2145 120.557 66.2145C132.771 66.2145 138.85 60.1332 138.85 50.0883V24.4138H127.978V50.2757H127.997Z"/>
+          <path d="M163.496 33.3624C159.138 33.3624 156.132 35.1896 153.797 38.5348H153.608V34.2713H143.965V65.4274H153.976V48.2142C153.976 44.3818 156.189 41.6457 159.497 41.6457C162.75 41.6457 164.413 43.8946 164.413 47.1835V65.4368H174.425V45.1689C174.425 38.2349 170.369 33.3624 163.496 33.3624Z"/>
+          <path d="M189.58 21.9213H179.568V29.961H189.58V21.9213Z"/>
+          <path d="M189.58 34.2713H179.568V65.4274H189.58V34.2713Z"/>
+          <path d="M207.211 24.4138H197.445V34.2713H193.267V42.311H197.445V57.2191C197.445 63.9094 201.624 65.8022 207.457 65.8022C210.161 65.8022 212.061 65.5586 212.922 65.3149V58.0717C212.553 58.0717 211.57 58.1373 210.709 58.1373C208.563 58.1373 207.211 57.5283 207.211 55.092V42.311H212.922V34.2713H207.211V24.4138Z"/>
+          <path d="M234.231 47.5396C233.247 50.5849 232.387 54.7172 232.387 54.7172H232.264C232.264 54.7172 231.281 50.5755 230.298 47.5396L226.062 34.2713H215.502L224.777 58.2498C226.062 61.5387 226.677 63.3659 226.677 64.6965C226.677 66.8236 225.514 67.9855 222.565 67.9855H219.123V75.7159H225.628C231.952 75.7159 234.959 73.1579 237.473 65.8584L248.345 34.2713H238.334L234.231 47.5396Z"/>
+          <path d="M43.9799 17.0019L58.4444 25.2759C58.9644 25.5663 58.9833 26.3722 58.4444 26.6627L41.2572 36.5014C40.7372 36.8013 40.1227 36.7825 39.6405 36.5014L22.4533 26.6627C21.9239 26.3816 21.9144 25.557 22.4533 25.2759L36.9084 17.0019V0.800781L0.000244141 21.9213V64.1624L14.1528 56.0665V39.5187C14.1433 38.9283 14.8429 38.5067 15.3629 38.8253L32.5501 48.664C33.0701 48.9639 33.3631 49.498 33.3631 50.0508V69.719C33.3726 70.3093 32.673 70.731 32.153 70.4124L17.6885 62.1384L3.53601 70.2343L40.4441 91.3549L77.3523 70.2343L63.1997 62.1384L48.7352 70.4124C48.2247 70.7216 47.5062 70.3187 47.5251 69.719V50.0508C47.5251 49.4605 47.856 48.9357 48.3382 48.664L65.5254 38.8253C66.0359 38.516 66.7544 38.9096 66.7355 39.5187V56.0665L80.888 64.1624V21.9213L43.9799 0.800781V17.0019Z"/>
+        </svg>
+        <div id="name"></div>
+        <div id="bar"><div></div></div>
+        <div id="label" role="status">Loading…</div>
+        <div id="stall" role="status" aria-live="polite" hidden>
+          <span id="stall-text">This is taking longer than usual.</span>
+          <button type="button" onclick="location.reload()">Reload</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="shader-safe-mode" role="status" hidden>
+      <span>Custom shaders are turned off because the graphics device crashed.</span>
+      <button type="button">Turn them back on</button>
+    </div>
+
+    <script>
+
+      const DEVICE_TABLE = {"tier":{"desktop":[{"gpuRendererContains":["ANGLE (Intel,","0x00007D45"],"tier":"standard"},{"gpuRendererContains":["ANGLE (Intel,","0x00007D51"],"tier":"standard"},{"tier":"high"}],"mobile":{"byMemory":[{"aboveGB":8,"tier":"high"},{"aboveGB":4,"tier":"standard"},{"tier":"low"}]}},"memoryLimit":{"mobile":{"fraction":0.25},"desktop":{"fraction":0.5,"noMemoryGB":4}},"textureSizeLimit":{"noGpuContext":256},"bands":{"desktop":{"byMemory":[{"atLeastGB":32,"limit":4096},{"atLeastGB":8,"limit":2048},{"limit":512}],"noMemory":2048},"mobile":{"byMemory":[{"atLeastGB":16,"limit":2048},{"atLeastGB":8,"limit":1024},{"atLeastGB":4,"limit":512},{"limit":256}]}},"mobileNoMemoryGB":4,"iPadPosingAsMac":{"largestScreen":[3180,2384]},"memoryGuess":{"iPad":[{"screen":[2160,1620],"memoryGB":3},{"screen":[2360,1640],"memoryGB":4},{"screen":[2048,1536],"memoryGB":3},{"screen":[2266,1488],"memoryGB":4},{"screen":[2316,1512],"memoryGB":12},{"screen":[2224,1668],"memoryGB":3},{"screen":[2732,2048],"memoryGB":4},{"screen":[2388,1668],"memoryGB":4},{"screen":[2420,1668],"memoryGB":8},{"screen":[2752,2064],"memoryGB":8}],"notMobile":[{"hardwareConcurrencyAbove":8,"memoryGB":16},{"memoryGB":8}],"iPhone":[{"screen":[1792,828],"memoryGB":4},{"screen":[2436,1125],"memoryGB":4},{"screen":[2688,1242],"memoryGB":4},{"screen":[1334,750],"memoryGB":3},{"screen":[1136,640],"memoryGB":3},{"screen":[2340,1080],"memoryGB":4},{"screen":[2532,1170],"memoryGB":4},{"screen":[2736,1260],"memoryGB":12},{"screen":[2778,1284],"memoryGB":6},{"screen":[2556,1179],"memoryGB":6},{"screen":[2796,1290],"memoryGB":6},{"screen":[2622,1206],"memoryGB":8},{"screen":[2868,1320],"memoryGB":8},{"screen":[2670,1878],"memoryGB":12},{"screen":[2034,1398],"memoryGB":12}],"otherwise":[{"screenAbove":[2622,1206],"memoryGB":8},{"memoryGB":4}]}};
+
+
+
+function fitsIPadScreen(scr, dpr, table) {
+  if (!scr || typeof dpr !== 'number') return true;
+  var w = Math.round(scr.width * dpr),
+    h = Math.round(scr.height * dpr),
+    iPad = table.iPadPosingAsMac.largestScreen;
+  return dpr >= 2 && Math.max(w, h) <= iPad[0] && Math.min(w, h) <= iPad[1];
+}
+
+function detectMobile(nav, scr, dpr, table) {
+  try {
+    if (nav && nav.userAgentData && nav.userAgentData.mobile === true)
+      return true;
+    var ua = (nav && nav.userAgent) || '';
+    if (/Android|webOS|iPhone|iPad|iPod/i.test(ua)) return true;
+    if (
+      nav &&
+      typeof nav.maxTouchPoints === 'number' &&
+      nav.maxTouchPoints > 1 &&
+      nav.platform === 'MacIntel'
+    )
+      return fitsIPadScreen(scr, dpr, table);
+  } catch (e) {
+  }
+  return false;
+}
+
+function guessFromRows(rows, w, h, cores) {
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r.screen && !(w === r.screen[0] && h === r.screen[1])) continue;
+    if (r.screenAbove && !(w > r.screenAbove[0] && h > r.screenAbove[1]))
+      continue;
+    if (
+      typeof r.hardwareConcurrencyAbove === 'number' &&
+      !(cores > r.hardwareConcurrencyAbove)
+    )
+      continue;
+    return r.memoryGB;
+  }
+  return 0;
+}
+
+function estimateDeviceMemory(nav, scr, dpr, table) {
+  var guess = table.memoryGuess,
+    w = scr.width * dpr,
+    h = scr.height * dpr,
+    u = nav.userAgent,
+    t = nav.maxTouchPoints,
+    cores = nav.hardwareConcurrency,
+    memory;
+
+  if (w < h) {
+    var swap = w;
+    w = h;
+    h = swap;
+  }
+
+  if (/iPad/.test(u) || (/Macintosh/.test(u) && t > 1)) {
+    memory = guessFromRows(guess.iPad, w, h, cores);
+    if (memory) return memory;
+  }
+
+  if (!detectMobile(nav, scr, dpr, table))
+    return guessFromRows(guess.notMobile, w, h, cores);
+
+  if (/iPhone/.test(u)) {
+    memory = guessFromRows(guess.iPhone, w, h, cores);
+    if (memory) return memory;
+  }
+
+  return guessFromRows(guess.otherwise, w, h, cores);
+}
+
+function polyfillDeviceMemory(win, table) {
+  try {
+    var nav = win.navigator;
+    if (nav.deviceMemory) return;
+    Object.defineProperty(nav, 'deviceMemory', {
+      value: estimateDeviceMemory(
+        nav,
+        win.screen,
+        win.devicePixelRatio || 1,
+        table
+      ),
+      configurable: true,
+    });
+  } catch (e) {
+  }
+}
+
+function deviceMemoryOverride(search, warn) {
+  var value = null;
+  try {
+    value = new URLSearchParams(search || '').get('deviceMemory');
+  } catch (e) {
+    return 0;
+  }
+  if (value === null) return 0;
+  var gb = Number(value);
+  if (value.trim() !== '' && isFinite(gb) && gb > 0) return gb;
+  if (typeof warn === 'function')
+    warn(
+      '[Player] Ignored ?deviceMemory=' +
+        value +
+        ': it takes the memory in GB as a positive number, such as 8.'
+    );
+  return 0;
+}
+
+function overrideDeviceMemory(win, warn) {
+  try {
+    var gb = deviceMemoryOverride(win.location && win.location.search, warn);
+    if (gb > 0)
+      Object.defineProperty(win.navigator, 'deviceMemory', {
+        value: gb,
+        configurable: true,
+      });
+  } catch (e) {
+  }
+}
+
+      overrideDeviceMemory(window, (m) => console.warn(m));
+      polyfillDeviceMemory(window, DEVICE_TABLE);
+
+
+const FORMAT_BPP = {
+  r8unorm: 1,
+  r8snorm: 1,
+  r8uint: 1,
+  r8sint: 1,
+  r16uint: 2,
+  r16sint: 2,
+  r16float: 2,
+  rg8unorm: 2,
+  rg8snorm: 2,
+  rg8uint: 2,
+  rg8sint: 2,
+  r32uint: 4,
+  r32sint: 4,
+  r32float: 4,
+  rg16uint: 4,
+  rg16sint: 4,
+  rg16float: 4,
+  rgba8unorm: 4,
+  'rgba8unorm-srgb': 4,
+  rgba8snorm: 4,
+  rgba8uint: 4,
+  rgba8sint: 4,
+  bgra8unorm: 4,
+  'bgra8unorm-srgb': 4,
+  rgb9e5ufloat: 4,
+  rgb10a2uint: 4,
+  rgb10a2unorm: 4,
+  rg11b10ufloat: 4,
+  rg32uint: 8,
+  rg32sint: 8,
+  rg32float: 8,
+  rgba16uint: 8,
+  rgba16sint: 8,
+  rgba16float: 8,
+  rgba32uint: 16,
+  rgba32sint: 16,
+  rgba32float: 16,
+  stencil8: 1,
+  depth16unorm: 2,
+  depth24plus: 4,
+  'depth24plus-stencil8': 4,
+  depth32float: 4,
+  'depth32float-stencil8': 5,
+};
+
+const compressedBlock = (fmt) => {
+  if (fmt.startsWith('bc1-') || fmt.startsWith('bc4-')) return [4, 4, 8];
+  if (fmt.startsWith('bc')) return [4, 4, 16];
+  if (fmt.startsWith('etc2-rgb8a1')) return [4, 4, 8];
+  if (fmt.startsWith('etc') || fmt.startsWith('eac-r11')) return [4, 4, 8];
+  if (fmt.startsWith('eac')) return [4, 4, 16];
+  if (fmt.startsWith('astc-')) {
+    const m = fmt.match(/^astc-(\d+)x(\d+)/);
+    return m ? [+m[1], +m[2], 16] : [4, 4, 16];
+  }
+  return null;
+};
+
+const estimateTextureSize = (desc) => {
+  const s = desc.size;
+  const baseW = (Array.isArray(s) ? s[0] : s?.width) ?? 1;
+  const baseH = (Array.isArray(s) ? s[1] : s?.height) ?? 1;
+  const depth = (Array.isArray(s) ? s[2] : s?.depthOrArrayLayers) ?? 1;
+  const mips = desc.mipLevelCount ?? 1;
+  const samples = desc.sampleCount ?? 1;
+  const fmt = desc.format ?? 'rgba8unorm';
+
+  const block = compressedBlock(fmt);
+  if (block) {
+    const [bw, bh, bb] = block;
+    let total = 0;
+    for (let i = 0; i < mips; i++) {
+      total +=
+        Math.ceil(Math.max(1, baseW >> i) / bw) *
+        Math.ceil(Math.max(1, baseH >> i) / bh) *
+        bb *
+        depth;
+    }
+    return total * samples;
+  }
+
+  const bpp = FORMAT_BPP[fmt] ?? 4;
+  let total = 0;
+  for (let i = 0; i < mips; i++) {
+    total += Math.max(1, baseW >> i) * Math.max(1, baseH >> i) * depth * bpp;
+  }
+  return total * samples;
+};
+
+if (
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('diag') === 'full'
+)
+  (() => {
+    let enabled = false;
+    let frameDrawCalls = 0;
+    let frameVertices = 0;
+    let snapshotDrawCalls = 0;
+    let snapshotVertices = 0;
+    let allocatedMemory = 0;
+    let gpuTimeMs = 0;
+    let frameTimeMs = 16.67;
+    let lastFrameTime = performance.now();
+    let skipAllocTracking = false;
+
+    const timedDevices = new Set();
+    const deviceTimingState = new WeakMap();
+    const encoderToDevice = new WeakMap();
+
+    const bufferSizes = new WeakMap();
+    const textureSizes = new WeakMap();
+
+    const trackAlloc = (map, obj, size) => {
+      const old = map.get(obj) ?? 0;
+      map.set(obj, size);
+      allocatedMemory += size - old;
+    };
+
+    const addAlloc = (map, obj, bytes) => {
+      const old = map.get(obj) ?? 0;
+      map.set(obj, old + bytes);
+      allocatedMemory += bytes;
+    };
+
+    const freeAlloc = (map, obj) => {
+      const size = map.get(obj);
+      if (size != null) {
+        allocatedMemory -= size;
+        map.delete(obj);
+      }
+    };
+
+    let resolveGpuTimings = () => {};
+
+    const onFrame = () => {
+      const now = performance.now();
+      frameTimeMs = now - lastFrameTime;
+      lastFrameTime = now;
+
+      if (enabled) {
+        snapshotDrawCalls = frameDrawCalls;
+        snapshotVertices = frameVertices;
+        frameDrawCalls = 0;
+        frameVertices = 0;
+        resolveGpuTimings();
+      }
+      requestAnimationFrame(onFrame);
+    };
+    requestAnimationFrame(onFrame);
+
+    const glState = new WeakMap();
+    const getGLState = (gl) => {
+      let s = glState.get(gl);
+      if (!s) {
+        s = { buf: new Map(), tex: new Map() };
+        glState.set(gl, s);
+      }
+      return s;
+    };
+
+    const hookGL = (proto) => {
+      if (!proto) return;
+
+      const _drawArrays = proto.drawArrays;
+      proto.drawArrays = function (mode, first, count) {
+        if (enabled) {
+          frameDrawCalls++;
+          frameVertices += count;
+        }
+        return _drawArrays.call(this, mode, first, count);
+      };
+
+      const _drawElements = proto.drawElements;
+      proto.drawElements = function (mode, count, type, offset) {
+        if (enabled) {
+          frameDrawCalls++;
+          frameVertices += count;
+        }
+        return _drawElements.call(this, mode, count, type, offset);
+      };
+
+      if (proto.drawArraysInstanced) {
+        const _dai = proto.drawArraysInstanced;
+        proto.drawArraysInstanced = function (mode, first, count, primcount) {
+          if (enabled) {
+            frameDrawCalls++;
+            frameVertices += count * primcount;
+          }
+          return _dai.call(this, mode, first, count, primcount);
+        };
+      }
+
+      if (proto.drawElementsInstanced) {
+        const _dei = proto.drawElementsInstanced;
+        proto.drawElementsInstanced = function (
+          mode,
+          count,
+          type,
+          offset,
+          primcount
+        ) {
+          if (enabled) {
+            frameDrawCalls++;
+            frameVertices += count * primcount;
+          }
+          return _dei.call(this, mode, count, type, offset, primcount);
+        };
+      }
+
+      const _bindBuffer = proto.bindBuffer;
+      proto.bindBuffer = function (target, buffer) {
+        getGLState(this).buf.set(target, buffer);
+        return _bindBuffer.call(this, target, buffer);
+      };
+
+      const _bufferData = proto.bufferData;
+      proto.bufferData = function (target, data, usage) {
+        const buffer = getGLState(this).buf.get(target);
+        if (buffer) {
+          const size =
+            typeof data === 'number' ? data : (data?.byteLength ?? 0);
+          trackAlloc(bufferSizes, buffer, size);
+        }
+        return _bufferData.apply(this, arguments);
+      };
+
+      const _deleteBuffer = proto.deleteBuffer;
+      proto.deleteBuffer = function (buffer) {
+        freeAlloc(bufferSizes, buffer);
+        return _deleteBuffer.call(this, buffer);
+      };
+
+      const _bindTexture = proto.bindTexture;
+      proto.bindTexture = function (target, texture) {
+        getGLState(this).tex.set(target, texture);
+        return _bindTexture.call(this, target, texture);
+      };
+
+      const _texImage2D = proto.texImage2D;
+      proto.texImage2D = function (...args) {
+        const texture = getGLState(this).tex.get(args[0]);
+        if (texture) {
+          let w = 0,
+            h = 0;
+          if (args.length >= 9) {
+            w = args[3];
+            h = args[4];
+          } else if (args[5]) {
+            w = args[5].width ?? args[5].videoWidth ?? 0;
+            h = args[5].height ?? args[5].videoHeight ?? 0;
+          }
+          trackAlloc(textureSizes, texture, w * h * 4);
+        }
+        return _texImage2D.apply(this, args);
+      };
+
+      if (proto.texStorage2D) {
+        const _texStorage2D = proto.texStorage2D;
+        proto.texStorage2D = function (
+          target,
+          levels,
+          internalformat,
+          width,
+          height
+        ) {
+          const texture = getGLState(this).tex.get(target);
+          if (texture) {
+            let total = 0;
+            for (let i = 0; i < levels; i++)
+              total += Math.max(1, width >> i) * Math.max(1, height >> i) * 4;
+            trackAlloc(textureSizes, texture, total);
+          }
+          return _texStorage2D.call(
+            this,
+            target,
+            levels,
+            internalformat,
+            width,
+            height
+          );
+        };
+      }
+
+      if (proto.compressedTexImage2D) {
+        const _compressedTexImage2D = proto.compressedTexImage2D;
+        proto.compressedTexImage2D = function (...args) {
+          const texture = getGLState(this).tex.get(args[0]);
+          if (texture) {
+            const data = args[6];
+            if (data?.byteLength)
+              addAlloc(textureSizes, texture, data.byteLength);
+          }
+          return _compressedTexImage2D.apply(this, args);
+        };
+      }
+
+      const _deleteTexture = proto.deleteTexture;
+      proto.deleteTexture = function (texture) {
+        freeAlloc(textureSizes, texture);
+        return _deleteTexture.call(this, texture);
+      };
+    };
+
+    if (typeof WebGL2RenderingContext !== 'undefined')
+      hookGL(WebGL2RenderingContext.prototype);
+    if (typeof WebGLRenderingContext !== 'undefined')
+      hookGL(WebGLRenderingContext.prototype);
+
+    if (typeof GPUDevice !== 'undefined') {
+      if (typeof GPURenderPassEncoder !== 'undefined') {
+        const _draw = GPURenderPassEncoder.prototype.draw;
+        GPURenderPassEncoder.prototype.draw = function (
+          vertexCount,
+          instanceCount
+        ) {
+          if (enabled) {
+            frameDrawCalls++;
+            frameVertices += vertexCount * (instanceCount || 1);
+          }
+          return _draw.apply(this, arguments);
+        };
+
+        const _drawIndexed = GPURenderPassEncoder.prototype.drawIndexed;
+        GPURenderPassEncoder.prototype.drawIndexed = function (
+          indexCount,
+          instanceCount
+        ) {
+          if (enabled) {
+            frameDrawCalls++;
+            frameVertices += indexCount * (instanceCount || 1);
+          }
+          return _drawIndexed.apply(this, arguments);
+        };
+      }
+
+      const _createBuffer = GPUDevice.prototype.createBuffer;
+      GPUDevice.prototype.createBuffer = function (desc) {
+        const buf = _createBuffer.call(this, desc);
+        if (!skipAllocTracking) trackAlloc(bufferSizes, buf, desc.size ?? 0);
+        return buf;
+      };
+
+      const _destroyBuffer = GPUBuffer.prototype.destroy;
+      GPUBuffer.prototype.destroy = function () {
+        freeAlloc(bufferSizes, this);
+        return _destroyBuffer.call(this);
+      };
+
+      const _createTexture = GPUDevice.prototype.createTexture;
+      GPUDevice.prototype.createTexture = function (desc) {
+        const tex = _createTexture.call(this, desc);
+        trackAlloc(textureSizes, tex, estimateTextureSize(desc));
+        return tex;
+      };
+
+      const _destroyTexture = GPUTexture.prototype.destroy;
+      GPUTexture.prototype.destroy = function () {
+        freeAlloc(textureSizes, this);
+        return _destroyTexture.call(this);
+      };
+
+      const TIMING_MAX_PASSES = 128;
+      const TIMING_BUFFER_BYTES = TIMING_MAX_PASSES * 2 * 8;
+
+      const setupGPUTiming = (device) => {
+        skipAllocTracking = true;
+        const state = {
+          querySet: device.createQuerySet({
+            type: 'timestamp',
+            count: TIMING_MAX_PASSES * 2,
+          }),
+          resolveBuffer: device.createBuffer({
+            size: TIMING_BUFFER_BYTES,
+            usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+          }),
+          readBuffer: device.createBuffer({
+            size: TIMING_BUFFER_BYTES,
+            usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+          }),
+          passIndex: 0,
+          readReady: true,
+          gpuTimeNs: 0,
+          device,
+        };
+        skipAllocTracking = false;
+        deviceTimingState.set(device, state);
+        timedDevices.add(device);
+        device.lost.then(() => timedDevices.delete(device));
+      };
+
+      const _requestDevice = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (desc) {
+        let supported = false;
+        try {
+          supported = this.features.has('timestamp-query');
+        } catch (_) {}
+        if (supported) {
+          const augmented = { ...(desc ?? {}) };
+          const features = [...(augmented.requiredFeatures ?? [])];
+          if (!features.includes('timestamp-query'))
+            features.push('timestamp-query');
+          augmented.requiredFeatures = features;
+          try {
+            const device = await _requestDevice.call(this, augmented);
+            if (device.features.has('timestamp-query')) setupGPUTiming(device);
+            return device;
+          } catch (_) {
+          }
+        }
+        return _requestDevice.call(this, desc);
+      };
+
+      const _createCommandEncoder = GPUDevice.prototype.createCommandEncoder;
+      GPUDevice.prototype.createCommandEncoder = function (desc) {
+        const encoder = _createCommandEncoder.call(this, desc);
+        if (deviceTimingState.has(this)) encoderToDevice.set(encoder, this);
+        return encoder;
+      };
+
+      const _beginRenderPass = GPUCommandEncoder.prototype.beginRenderPass;
+      GPUCommandEncoder.prototype.beginRenderPass = function (desc) {
+        const device = enabled ? encoderToDevice.get(this) : null;
+        const state = device ? deviceTimingState.get(device) : null;
+        if (
+          state &&
+          state.passIndex < TIMING_MAX_PASSES &&
+          !desc.timestampWrites
+        ) {
+          const i = state.passIndex++;
+          desc = {
+            ...desc,
+            timestampWrites: {
+              querySet: state.querySet,
+              beginningOfPassWriteIndex: i * 2,
+              endOfPassWriteIndex: i * 2 + 1,
+            },
+          };
+        }
+        return _beginRenderPass.call(this, desc);
+      };
+
+      const _beginComputePass = GPUCommandEncoder.prototype.beginComputePass;
+      GPUCommandEncoder.prototype.beginComputePass = function (desc) {
+        const device = enabled ? encoderToDevice.get(this) : null;
+        const state = device ? deviceTimingState.get(device) : null;
+        if (
+          state &&
+          state.passIndex < TIMING_MAX_PASSES &&
+          !desc?.timestampWrites
+        ) {
+          const i = state.passIndex++;
+          desc = {
+            ...(desc ?? {}),
+            timestampWrites: {
+              querySet: state.querySet,
+              beginningOfPassWriteIndex: i * 2,
+              endOfPassWriteIndex: i * 2 + 1,
+            },
+          };
+        }
+        return _beginComputePass.call(this, desc);
+      };
+
+      resolveGpuTimings = () => {
+        for (const device of timedDevices) {
+          const state = deviceTimingState.get(device);
+          if (!state || !state.readReady || state.passIndex === 0) continue;
+
+          const count = state.passIndex * 2;
+          state.passIndex = 0;
+          state.readReady = false;
+
+          try {
+            const encoder = device.createCommandEncoder();
+            encoder.resolveQuerySet(
+              state.querySet,
+              0,
+              count,
+              state.resolveBuffer,
+              0
+            );
+            encoder.copyBufferToBuffer(
+              state.resolveBuffer,
+              0,
+              state.readBuffer,
+              0,
+              count * 8
+            );
+            device.queue.submit([encoder.finish()]);
+
+            state.readBuffer
+              .mapAsync(GPUMapMode.READ)
+              .then(() => {
+                const data = new BigInt64Array(
+                  state.readBuffer.getMappedRange()
+                );
+                let totalNs = 0n;
+                for (let i = 0; i < count; i += 2) {
+                  const diff = data[i + 1] - data[i];
+                  if (diff > 0n) totalNs += diff;
+                }
+                state.readBuffer.unmap();
+                state.gpuTimeNs = Number(totalNs);
+                state.readReady = true;
+              })
+              .catch(() => {
+                state.readReady = true;
+              });
+          } catch (_) {
+            state.readReady = true;
+            timedDevices.delete(device);
+          }
+        }
+
+        let totalNs = 0;
+        for (const device of timedDevices) {
+          totalNs += deviceTimingState.get(device)?.gpuTimeNs ?? 0;
+        }
+        gpuTimeMs = totalNs / 1_000_000;
+      };
+    }
+
+    window.gpuStats = {
+      get drawCalls() {
+        return snapshotDrawCalls;
+      },
+      get vertices() {
+        return snapshotVertices;
+      },
+      get gpuMemoryUsed() {
+        return allocatedMemory;
+      },
+      get gpuTimeMs() {
+        return gpuTimeMs;
+      },
+      get frameTimeMs() {
+        return frameTimeMs;
+      },
+      get timingSupported() {
+        return timedDevices.size > 0;
+      },
+      get enabled() {
+        return enabled;
+      },
+      enable() {
+        enabled = true;
+      },
+      disable() {
+        enabled = false;
+      },
+    };
+  })();
+
+
+
+const CATEGORY_ORDER = ['model', 'texture', 'audio', 'font'];
+const CATEGORY_LABELS = {
+  model: 'Models',
+  texture: 'Textures',
+  audio: 'Audio',
+  font: 'Fonts',
+  other: 'Other',
+};
+
+const NBSP = '\xa0';
+
+const formatAssetBytes = (bytes) => {
+  if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(1) + NBSP + 'GB';
+  if (bytes >= 1024 ** 2) return (bytes / 1024 ** 2).toFixed(1) + NBSP + 'MB';
+  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + NBSP + 'KB';
+  return bytes + NBSP + 'B';
+};
+
+const buildAssetCategories = (manifest) => {
+  const assets = manifest?.assets ?? [];
+  const seen = new Set();
+  const categories = {};
+  let totalCount = 0;
+  let totalBytes = 0;
+
+  for (const asset of assets) {
+    if (!asset.sha256 || !asset.size) continue;
+    if (seen.has(asset.sha256)) continue;
+    seen.add(asset.sha256);
+
+    const bucket = CATEGORY_ORDER.includes(asset.type) ? asset.type : 'other';
+    if (!categories[bucket]) categories[bucket] = { count: 0, totalBytes: 0 };
+    categories[bucket].count++;
+    categories[bucket].totalBytes += asset.size;
+    totalCount++;
+    totalBytes += asset.size;
+  }
+
+  return { categories, totalCount, totalBytes };
+};
+
+const getManifestText = async () => {
+  const slot = window.__unityStudioPrefetch?.texts?.['manifest.json'];
+  if (slot?.state === 'ready' && slot.text) return slot.text;
+  const res = await fetch(
+    new URL('manifest.json', window.__unityStudioBundleBase),
+    { cache: 'force-cache' }
+  );
+  if (!res.ok) return null;
+  return res.text();
+};
+
+const createRow = (container, label, indent) => {
+  const row = document.createElement('div');
+  row.className = 'data-row';
+  container.appendChild(row);
+
+  const labelDiv = document.createElement('div');
+  labelDiv.className = 'label';
+  labelDiv.textContent = label;
+
+  const dataDiv = document.createElement('div');
+  dataDiv.className = 'data';
+  const span = document.createElement('span');
+  dataDiv.appendChild(span);
+
+  if (indent) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'indented';
+    row.appendChild(wrapper);
+    wrapper.appendChild(labelDiv);
+  } else {
+    row.appendChild(labelDiv);
+  }
+  row.appendChild(dataDiv);
+  return span;
+};
+
+const createAssetBreakdown = () => {
+  let attached = false;
+
+  const attach = async (container) => {
+    if (attached) return;
+    attached = true;
+
+    let manifestText;
+    try {
+      manifestText = await getManifestText();
+    } catch (_) {}
+    if (!manifestText) {
+      createRow(container, 'Asset Downloads', false).textContent = 'N/A';
+      return;
+    }
+
+    let manifest;
+    try {
+      manifest = JSON.parse(manifestText);
+    } catch (_) {
+      createRow(container, 'Asset Downloads', false).textContent = 'N/A';
+      return;
+    }
+
+    const { categories, totalCount, totalBytes } =
+      buildAssetCategories(manifest);
+    if (totalCount === 0) {
+      createRow(container, 'Asset Downloads', false).textContent = 'No assets';
+      return;
+    }
+
+    createRow(container, 'Asset Downloads', false).textContent =
+      `${totalCount} files, ${formatAssetBytes(totalBytes)}`;
+
+    for (const key of [...CATEGORY_ORDER, 'other']) {
+      const cat = categories[key];
+      if (!cat) continue;
+      createRow(container, CATEGORY_LABELS[key] ?? key, true).textContent =
+        `${cat.count} files, ${formatAssetBytes(cat.totalBytes)}`;
+    }
+  };
+
+  return { attach, update() {} };
+};
+
+if (typeof window !== 'undefined')
+  window.assetBreakdown = createAssetBreakdown();
+
+
+
+function shouldReveal(bootDetail) {
+  return Boolean(
+    bootDetail && bootDetail.ready === true && bootDetail.failed !== true
+  );
+}
+
+function bootFailureMessage(bootDetail) {
+  if (!bootDetail || bootDetail.failed !== true) return null;
+  var reason = bootDetail.failureReason;
+  if (typeof reason !== 'string') return 'This game could not be loaded.';
+  var trimmed = reason.trim();
+  return trimmed === '' ? 'This game could not be loaded.' : trimmed;
+}
+
+function resolveLoadingImage(game, manifest) {
+  var root = game && game.root;
+  if (!root) return null;
+
+  var guid = root.loadingImageId;
+  if (typeof guid !== 'string' || guid === '') return null;
+
+  var entry = root.assets && root.assets[guid];
+  if (!entry) return null;
+
+  var logicalId = entry.publishedFileId;
+  if (typeof logicalId !== 'string' || logicalId === '') return null;
+
+  var assets = (manifest && manifest.assets) || [];
+  for (var i = 0; i < assets.length; i++) {
+    var a = assets[i];
+    if (
+      a &&
+      a.logical_id === logicalId &&
+      typeof a.sha256 === 'string' &&
+      a.sha256 !== ''
+    ) {
+      return 'assets/' + a.sha256;
+    }
+  }
+  return null;
+}
+
+var GAME_NAME_MAX = 80;
+
+function readGameName(game) {
+  var name = game && game.root && game.root.gameName;
+  if (typeof name !== 'string') return null;
+  var trimmed = name.trim();
+  if (trimmed === '') return null;
+  if (trimmed.length <= GAME_NAME_MAX) return trimmed;
+  return trimmed.slice(0, GAME_NAME_MAX - 1) + '…';
+}
+
+function manifestAssetBytes(manifest) {
+  var assets = (manifest && manifest.assets) || [];
+  var total = 0;
+  for (var i = 0; i < assets.length; i++) {
+    var a = assets[i];
+    if (!a) continue;
+    if (typeof a.logical_id !== 'string' || a.logical_id === '') continue;
+    if (typeof a.sha256 !== 'string' || a.sha256 === '') continue;
+    var size = a.size;
+    if (typeof size !== 'number' || !isFinite(size) || size <= 0) return 0;
+    total += size;
+  }
+  return total;
+}
+
+var ENGINE_SHARE_FALLBACK = 0.59;
+var ASSET_SHARE_FALLBACK = 0.41;
+var DOWNLOAD_BAND = 0.8;
+var ENGINE_INIT_BAND = 0.06;
+var BUILD_BAND = 0.12;
+var START_BAND = 0.02;
+
+function createBootProgressModel(totals) {
+  var engineBytes = (totals && totals.engineBytes) || 0;
+  var assetBytes = (totals && totals.assetBytes) || 0;
+  var phases = { engine: 0, init: 0, download: 0, build: 0, start: 0 };
+  var reported = 0;
+  var frozen = false;
+  var done = false;
+
+  function bands() {
+    var engineShare = ENGINE_SHARE_FALLBACK;
+    var assetShare = ASSET_SHARE_FALLBACK;
+    if (engineBytes > 0 && assetBytes > 0) {
+      var total = engineBytes + assetBytes;
+      engineShare = engineBytes / total;
+      assetShare = assetBytes / total;
+    }
+    return {
+      engine: DOWNLOAD_BAND * engineShare,
+      init: ENGINE_INIT_BAND,
+      download: DOWNLOAD_BAND * assetShare,
+      build: BUILD_BAND,
+      start: START_BAND,
+    };
+  }
+
+  function clamp01(v) {
+    return typeof v !== 'number' || !isFinite(v)
+      ? 0
+      : v < 0
+        ? 0
+        : v > 1
+          ? 1
+          : v;
+  }
+
+  function value() {
+    if (done) return 1;
+    var b = bands();
+    var raw =
+      b.engine * phases.engine +
+      b.init * phases.init +
+      b.download * phases.download +
+      b.build * phases.build +
+      b.start * phases.start;
+    var next = clamp01(raw);
+    if (next > reported) reported = next;
+    return reported;
+  }
+
+  function merge(name, fraction) {
+    var next = clamp01(fraction);
+    if (next > phases[name]) phases[name] = next;
+  }
+
+  return {
+    update: function (source, detail) {
+      if (frozen) return reported;
+      if (
+        source === 'engine' &&
+        detail &&
+        typeof detail.unityProgress === 'number'
+      )
+        merge('engine', detail.unityProgress / 0.9);
+      if (
+        source === 'assets' &&
+        detail &&
+        typeof detail.loadedBytes === 'number'
+      )
+        merge('download', assetBytes > 0 ? detail.loadedBytes / assetBytes : 0);
+      return value();
+    },
+
+    setAssetBytes: function (bytes) {
+      if (typeof bytes === 'number' && isFinite(bytes) && bytes > 0)
+        assetBytes = bytes;
+      return value();
+    },
+
+    applyBootDetail: function (detail) {
+      if (frozen) return reported;
+      var d = detail || {};
+      if (d.failed === true) {
+        frozen = true;
+        return reported;
+      }
+      if (d.ready === true) {
+        done = true;
+        reported = 1;
+        return 1;
+      }
+      if (typeof d.phase !== 'string' || d.phase === '') return value();
+      merge('engine', 1);
+      merge('init', 1);
+      var f = typeof d.phaseProgress === 'number' ? d.phaseProgress : 0;
+      if (d.phase === 'download') merge('download', f);
+      else if (d.phase === 'build') {
+        merge('download', 1);
+        merge('build', f);
+      } else if (d.phase === 'start') {
+        merge('download', 1);
+        merge('build', 1);
+      }
+      return value();
+    },
+  };
+}
+
+function bootStatusLabel(detail) {
+  var d = detail || {};
+  var phase = d.phase;
+  if (typeof phase !== 'string' || phase === '')
+    return typeof d.label === 'string' && d.label !== '' ? d.label : null;
+  if (phase === 'engine') return 'Loading…';
+  if (phase === 'boot') return 'Connecting…';
+  if (phase === 'start') return 'Starting…';
+
+  var stem =
+    phase === 'download'
+      ? 'Downloading assets'
+      : phase === 'build'
+        ? 'Building scene'
+        : null;
+  if (stem === null)
+    return typeof d.label === 'string' && d.label !== '' ? d.label : null;
+
+  var doneCount = d.itemsDone;
+  var total = d.itemsTotal;
+  var counted =
+    typeof doneCount === 'number' &&
+    typeof total === 'number' &&
+    total > 0 &&
+    doneCount >= 0;
+  return counted ? stem + ' (' + doneCount + '/' + total + ')…' : stem + '…';
+}
+
+function gameRequiresWebGpu(game) {
+  var graphs = game && game.root && game.root.shaderGraphs;
+  if (!graphs || typeof graphs !== 'object') return false;
+  var ids = Object.keys(graphs);
+  for (var i = 0; i < ids.length; i++) {
+    var entry = graphs[ids[i]];
+    if (entry && entry.present === true) return true;
+  }
+  return false;
+}
+
+
+
+var BYTE_STORE_DB_NAME = 'studio-asset-bytes';
+var BYTE_STORE_DB_VERSION = 2;
+var BYTE_STORE_ASSETS = 'assets';
+var BYTE_STORE_ACCESS = 'access';
+var BYTE_STORE_ACCESSED_AT = 'accessedAt';
+
+var ASSET_BYTE_BUDGET = 2000000000;
+
+function byteStoreFactory() {
+  try {
+    return typeof indexedDB === 'undefined' ? null : indexedDB;
+  } catch (e) {
+    return null;
+  }
+}
+
+function byteStoreRequest(request) {
+  return new Promise(function (resolve, reject) {
+    request.onsuccess = function () {
+      resolve(request.result);
+    };
+    request.onerror = function () {
+      reject(request.error || new Error('IndexedDB request failed'));
+    };
+  });
+}
+
+function byteStoreCommitted(tx) {
+  return new Promise(function (resolve, reject) {
+    tx.oncomplete = function () {
+      resolve();
+    };
+    tx.onabort = function () {
+      reject(tx.error || new Error('transaction aborted'));
+    };
+    tx.onerror = function () {
+      reject(tx.error || new Error('transaction failed'));
+    };
+  });
+}
+
+function byteStoreOpen(dbName) {
+  var factory = byteStoreFactory();
+  if (!factory) return Promise.resolve(null);
+  return new Promise(function (resolve) {
+    try {
+      var request = factory.open(dbName, BYTE_STORE_DB_VERSION);
+      request.onupgradeneeded = function () {
+        byteStoreUpgrade(request.result, request.transaction);
+      };
+      var gaveUp = false;
+      request.onsuccess = function () {
+        if (gaveUp) request.result.close();
+        else resolve(request.result);
+      };
+      request.onerror = function () {
+        resolve(null);
+      };
+      request.onblocked = function () {
+        gaveUp = true;
+        resolve(null);
+      };
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+function byteStoreUpgrade(db, tx) {
+  var access = db.createObjectStore(BYTE_STORE_ACCESS, { keyPath: 'sha256' });
+  access.createIndex(BYTE_STORE_ACCESSED_AT, BYTE_STORE_ACCESSED_AT);
+
+  if (!db.objectStoreNames.contains(BYTE_STORE_ASSETS)) {
+    db.createObjectStore(BYTE_STORE_ASSETS, { keyPath: 'sha256' });
+    return;
+  }
+
+  var assets = tx.objectStore(BYTE_STORE_ASSETS);
+  if (assets.indexNames.contains(BYTE_STORE_ACCESSED_AT))
+    assets.deleteIndex(BYTE_STORE_ACCESSED_AT);
+  var cursor = assets.openCursor();
+  cursor.onsuccess = function () {
+    var row = cursor.result;
+    if (!row) return;
+    access.put({
+      sha256: row.value.sha256,
+      size: row.value.size,
+      accessedAt: row.value.accessedAt || 0,
+    });
+    row.continue();
+  };
+}
+
+function byteStoreOldestFirst(access) {
+  return new Promise(function (resolve, reject) {
+    var entries = [];
+    var request = access.index(BYTE_STORE_ACCESSED_AT).openCursor();
+    request.onsuccess = function () {
+      var cursor = request.result;
+      if (!cursor) {
+        resolve(entries);
+        return;
+      }
+      entries.push(cursor.value);
+      cursor.continue();
+    };
+    request.onerror = function () {
+      reject(request.error || new Error('IndexedDB cursor failed'));
+    };
+  });
+}
+
+function createAssetByteStore(options) {
+  var o = options || {};
+  var dbName = o.dbName || BYTE_STORE_DB_NAME;
+  var budgetBytes =
+    typeof o.budgetBytes === 'number' ? o.budgetBytes : ASSET_BYTE_BUDGET;
+
+  var connection = null;
+  var persistence = null;
+  var lastStamp = 0;
+
+  function stamp() {
+    lastStamp = Math.max(Date.now(), lastStamp + 1);
+    return lastStamp;
+  }
+
+  function connect() {
+    if (connection) return connection;
+    var pending = byteStoreOpen(dbName).then(function (db) {
+      var forget = function () {
+        if (connection === pending) connection = null;
+      };
+      if (!db) {
+        forget();
+        return null;
+      }
+      db.onclose = forget;
+      db.onversionchange = function () {
+        forget();
+        db.close();
+      };
+      return db;
+    });
+    connection = pending;
+    return pending;
+  }
+
+  function beginReadWrite(db) {
+    try {
+      var tx = db.transaction(
+        [BYTE_STORE_ASSETS, BYTE_STORE_ACCESS],
+        'readwrite'
+      );
+      return {
+        tx: tx,
+        assets: tx.objectStore(BYTE_STORE_ASSETS),
+        access: tx.objectStore(BYTE_STORE_ACCESS),
+      };
+    } catch (e) {
+      connection = null;
+      return null;
+    }
+  }
+
+  async function read(sha256) {
+    if (!sha256) return null;
+    var db = await connect();
+    if (!db) return null;
+    var begun = beginReadWrite(db);
+    if (!begun) return null;
+    try {
+      var record = await byteStoreRequest(begun.assets.get(sha256));
+      if (!record) return null;
+      touch(begun.access, record);
+      return { blob: record.blob, ext: record.ext };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function holding(sha256s) {
+    var held = new Set();
+    var db = sha256s.length > 0 ? await connect() : null;
+    if (!db) return held;
+    try {
+      var assets = db
+        .transaction(BYTE_STORE_ASSETS, 'readonly')
+        .objectStore(BYTE_STORE_ASSETS);
+      var keys = await Promise.all(
+        sha256s.map(function (sha256) {
+          return byteStoreRequest(assets.getKey(sha256));
+        })
+      );
+      keys.forEach(function (found, index) {
+        if (found !== undefined) held.add(sha256s[index]);
+      });
+    } catch (e) {
+    }
+    return held;
+  }
+
+  function touch(access, record) {
+    try {
+      var request = access.put({
+        sha256: record.sha256,
+        size: record.size,
+        accessedAt: stamp(),
+      });
+      request.onerror = function (event) {
+        event.preventDefault();
+      };
+    } catch (e) {
+    }
+  }
+
+  async function write(sha256, blob, ext) {
+    if (!sha256 || !blob) return false;
+    if (blob.size > budgetBytes) return false;
+
+    var db = await connect();
+    if (!db) return false;
+    var begun = beginReadWrite(db);
+    if (!begun) return false;
+    try {
+      await evictFor(begun, sha256, blob.size);
+      var stored = await byteStoreRequest(begun.assets.getKey(sha256));
+      if (stored === undefined)
+        begun.assets.put({
+          sha256: sha256,
+          blob: blob,
+          size: blob.size,
+          ext: ext,
+        });
+      await byteStoreRequest(
+        begun.access.put({
+          sha256: sha256,
+          size: blob.size,
+          accessedAt: stamp(),
+        })
+      );
+      await byteStoreCommitted(begun.tx);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function remove(sha256) {
+    if (!sha256) return false;
+    var db = await connect();
+    if (!db) return false;
+    var begun = beginReadWrite(db);
+    if (!begun) return false;
+    try {
+      begun.assets.delete(sha256);
+      begun.access.delete(sha256);
+      await byteStoreCommitted(begun.tx);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function evictFor(stores, incoming, incomingSize) {
+    var entries = await byteStoreOldestFirst(stores.access);
+    var total = incomingSize;
+    for (var i = 0; i < entries.length; i++)
+      if (entries[i].sha256 !== incoming) total += entries[i].size;
+
+    for (var j = 0; j < entries.length; j++) {
+      if (total <= budgetBytes) return;
+      var entry = entries[j];
+      if (entry.sha256 === incoming) continue;
+      stores.assets.delete(entry.sha256);
+      await byteStoreRequest(stores.access.delete(entry.sha256));
+      total -= entry.size;
+    }
+  }
+
+  function requestPersistence() {
+    if (!persistence)
+      persistence = (async function () {
+        try {
+          if (typeof navigator === 'undefined') return false;
+          var storage = navigator.storage;
+          if (!storage || typeof storage.persist !== 'function') return false;
+          return (await storage.persist()) || false;
+        } catch (e) {
+          return false;
+        }
+      })();
+    return persistence;
+  }
+
+  return {
+    read: read,
+    holding: holding,
+    write: write,
+    remove: remove,
+    requestPersistence: requestPersistence,
+  };
+}
+
+
+
+var BYTE_FETCH_BACKGROUND = 6;
+
+var BYTE_FETCH_HOST_BACKGROUND = { 'storage.googleapis.com': 16 };
+
+var BYTE_FETCH_RESERVED_FOR_NOW = 2;
+
+var BYTE_FETCH_HEADERS_MS = 30000;
+
+var BYTE_FETCH_STALL_MS = 30000;
+var BYTE_FETCH_STORE_READ_MS = 3000;
+
+var BYTE_FETCH_ATTEMPTS = 3;
+var BYTE_FETCH_BACKOFF_MS = 250;
+var BYTE_FETCH_BACKOFF_CAP_MS = 2000;
+
+var BYTE_FETCH_MB = 1024 * 1024;
+
+function byteBudgetFor(deviceMemoryGb) {
+  var gb =
+    typeof deviceMemoryGb === 'number' && deviceMemoryGb > 0
+      ? deviceMemoryGb
+      : 0;
+  var bytes = gb * 16 * BYTE_FETCH_MB;
+  return Math.min(256 * BYTE_FETCH_MB, Math.max(32 * BYTE_FETCH_MB, bytes));
+}
+
+var BYTE_FETCH_RETRY_AFTER_CAP_MS = 30000;
+
+function byteFetchRetryAfterMs(response) {
+  var header =
+    response && response.headers && typeof response.headers.get === 'function'
+      ? response.headers.get('Retry-After')
+      : null;
+  if (!header) return 0;
+  var seconds = Number(header);
+  if (isFinite(seconds)) return seconds > 0 ? seconds * 1000 : 0;
+  var at = Date.parse(header);
+  return isNaN(at) ? 0 : Math.max(0, at - Date.now());
+}
+
+var BYTE_FETCH_RANK = { now: 0, next: 1, soon: 2, later: 3 };
+
+function byteFetchStoredResponse(blob) {
+  var done = false;
+  var reader = {
+    read: function () {
+      if (done) return Promise.resolve({ done: true, value: undefined });
+      done = true;
+      return blob.arrayBuffer().then(function (buffer) {
+        return { done: false, value: new Uint8Array(buffer) };
+      });
+    },
+    cancel: function () {},
+  };
+  return {
+    ok: true,
+    status: 200,
+    body: {
+      getReader: function () {
+        return reader;
+      },
+    },
+  };
+}
+
+function byteFetchRetryable(status) {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+function createByteFetcher(options) {
+  var o = options || {};
+  function opt(name, fallback) {
+    return typeof o[name] === 'number' && o[name] >= 0 ? o[name] : fallback;
+  }
+  var fetchImpl =
+    o.fetchImpl ||
+    function (url, init) {
+      return fetch(url, init);
+    };
+  var background = opt('background', BYTE_FETCH_BACKGROUND);
+  var reserved = opt('reservedForNow', BYTE_FETCH_RESERVED_FOR_NOW);
+  var hostBackground = o.hostBackground || BYTE_FETCH_HOST_BACKGROUND;
+  var budget = opt(
+    'budgetBytes',
+    byteBudgetFor(
+      typeof navigator !== 'undefined' && navigator
+        ? navigator.deviceMemory
+        : undefined
+    )
+  );
+  var headersMs = opt('headersMs', BYTE_FETCH_HEADERS_MS);
+  var stallMs = opt('stallMs', BYTE_FETCH_STALL_MS);
+  var storeReadMs = opt('storeReadMs', BYTE_FETCH_STORE_READ_MS);
+  var attempts = opt('attempts', BYTE_FETCH_ATTEMPTS) || 1;
+  var backoffMs = opt('backoffMs', BYTE_FETCH_BACKOFF_MS);
+  var backoffCapMs = opt('backoffCapMs', BYTE_FETCH_BACKOFF_CAP_MS);
+  var setTimer =
+    o.setTimeout ||
+    function (fn, ms) {
+      return setTimeout(fn, ms);
+    };
+  var clearTimer =
+    o.clearTimeout ||
+    function (id) {
+      clearTimeout(id);
+    };
+  var now =
+    o.now ||
+    function () {
+      return Date.now();
+    };
+  var store = o.store || null;
+  var writing = 0;
+
+  var queues = [[], [], [], []];
+  var queuedCount = 0;
+  var seq = 0;
+  var active = 0;
+  var hosts = {};
+  function hostOf(url) {
+    var m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(String(url));
+    var name = m ? m[1].toLowerCase() : '';
+    var h = hosts[name];
+    if (!h) {
+      var limit =
+        Object.prototype.hasOwnProperty.call(hostBackground, name) &&
+        hostBackground[name] > 0
+          ? hostBackground[name]
+          : background;
+      h = hosts[name] = {
+        active: 0,
+        background: 0,
+        limit: limit,
+        total: limit + reserved,
+      };
+    }
+    return h;
+  }
+  var held = 0;
+  var ahead = 0;
+  var peakInFlight = 0;
+  var peakHeld = 0;
+  var budgetWaitSince = -1;
+  var budgetWaitMs = 0;
+
+  function addHeld(delta) {
+    held += delta;
+    if (held > peakHeld) peakHeld = held;
+  }
+
+  function count(job, bytes) {
+    addHeld(bytes - job.counted);
+    if (job.rank > 1) ahead += bytes - job.counted;
+    job.counted = bytes;
+  }
+
+  function shareOf(job) {
+    return job.loaded > job.size ? job.loaded : job.size;
+  }
+
+  function pump() {
+    var blockedByBudget = false;
+    for (var r = 0; r < queues.length && !(r > 1 && blockedByBudget); r++) {
+      var list = queues[r];
+      for (var i = 0; i < list.length;) {
+        var job = list[i];
+        var h = job.host;
+        if (h.active >= h.total || (r > 0 && h.background >= h.limit)) {
+          i++;
+          continue;
+        }
+        if (r > 1) {
+          if (job.size > budget) {
+            i++;
+            continue;
+          }
+          if (ahead + job.size > budget) {
+            blockedByBudget = true;
+            break;
+          }
+        }
+        list.splice(i, 1);
+        queuedCount -= 1;
+        start(job);
+      }
+    }
+    if (blockedByBudget && budgetWaitSince < 0) budgetWaitSince = now();
+    if (!blockedByBudget && budgetWaitSince >= 0) {
+      budgetWaitMs += now() - budgetWaitSince;
+      budgetWaitSince = -1;
+    }
+  }
+
+  function leaveSlot(job) {
+    if (!job.inSlot) return;
+    job.inSlot = false;
+    active -= 1;
+    job.host.active -= 1;
+    if (job.background) job.host.background -= 1;
+  }
+
+  function settle(job, result) {
+    job.state = 'done';
+    job.result = result;
+    job.resolve(result);
+  }
+
+  function begin(job) {
+    if (job.cancelled) return;
+    job.attempt += 1;
+    job.state = 'waiting';
+    if (!job.spec.resolve) {
+      job.url = job.spec.url;
+      enqueue(job);
+      return;
+    }
+    Promise.resolve()
+      .then(function () {
+        return job.spec.resolve();
+      })
+      .then(
+        function (url) {
+          if (job.cancelled) return;
+          if (url === null || url === undefined || url === '') {
+            settle(job, { status: 'denied' });
+            return;
+          }
+          job.url = url;
+          enqueue(job);
+        },
+        function (error) {
+          if (job.cancelled) return;
+          retryOrFail(
+            job,
+            String((error && error.message) || error),
+            !(error && error.retryable === false)
+          );
+        }
+      );
+  }
+
+  function enqueue(job) {
+    job.host = hostOf(job.url);
+    job.state = 'queued';
+    addToQueue(job);
+    pump();
+  }
+
+  function addToQueue(job) {
+    var list = queues[job.rank];
+    var at = list.length;
+    while (at > 0 && list[at - 1].seq > job.seq) at--;
+    list.splice(at, 0, job);
+    queuedCount += 1;
+  }
+
+  function removeFromQueue(job) {
+    var list = queues[job.rank];
+    list.splice(list.indexOf(job), 1);
+    queuedCount -= 1;
+  }
+
+  function retryOrFail(job, reason, retryable, httpStatus, retryAfterMs) {
+    if (job.loaded > 0 && job.spec.onProgress) job.spec.onProgress(-job.loaded);
+    job.loaded = 0;
+    job.chunks = [];
+    if (retryable && job.attempt < attempts) {
+      job.state = 'waiting';
+      var wait =
+        retryAfterMs > 0
+          ? Math.min(retryAfterMs, BYTE_FETCH_RETRY_AFTER_CAP_MS)
+          : Math.min(backoffMs * Math.pow(2, job.attempt - 1), backoffCapMs);
+      var again = function () {
+        begin(job);
+      };
+      if (o.delay) o.delay(wait).then(again);
+      else if (wait <= 0) Promise.resolve().then(again);
+      else setTimer(again, wait);
+      return;
+    }
+    var result = { status: 'failed', reason: reason, retryable: retryable };
+    if (httpStatus !== undefined) result.httpStatus = httpStatus;
+    settle(job, result);
+  }
+
+  function keep(key, chunks, length) {
+    if (!store) return;
+    if (writing > 0 && writing + length > budget) return;
+    writing += length;
+    var written = function () {
+      writing -= length;
+    };
+    store.write(key, new Blob(chunks), '').then(written, written);
+  }
+
+  function readStored(key) {
+    var reading = store;
+    return new Promise(function (resolve) {
+      var waiting = setTimer(function () {
+        if (store === reading) store = null;
+        resolve(null);
+      }, storeReadMs);
+      reading.read(key).then(
+        function (hit) {
+          clearTimer(waiting);
+          resolve(hit);
+        },
+        function () {
+          clearTimer(waiting);
+          resolve(null);
+        }
+      );
+    });
+  }
+
+  function start(job) {
+    job.state = 'active';
+    job.inSlot = true;
+    job.background = job.rank > 0;
+    active += 1;
+    job.host.active += 1;
+    if (job.background) job.host.background += 1;
+    if (active > peakInFlight) peakInFlight = active;
+    count(job, shareOf(job));
+    if (job.spec.onStart) job.spec.onStart();
+
+    var token = ++job.token;
+    var spec = job.spec;
+    var controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    job.abort = function () {
+      if (controller) controller.abort();
+    };
+    var key = store && spec.cacheKey ? spec.cacheKey : null;
+    var fromStore = false;
+    var timer = null;
+    function arm(ms, why) {
+      if (timer !== null) clearTimer(timer);
+      timer = setTimer(function () {
+        timer = null;
+        failed(new Error(why));
+      }, ms);
+    }
+    function disarm() {
+      if (timer !== null) clearTimer(timer);
+      timer = null;
+    }
+
+    function failed(error) {
+      disarm();
+      if (token !== job.token) return;
+      job.token += 1;
+      job.abort();
+      leaveSlot(job);
+      count(job, 0);
+      if (fromStore) {
+        job.skipStore = true;
+        job.attempt -= 1;
+        if (store) store.remove(key);
+      }
+      var status = error && error.httpStatus;
+      if (typeof status === 'number') {
+        var worth = spec.retryStatus
+          ? spec.retryStatus(status)
+          : byteFetchRetryable(status);
+        retryOrFail(job, 'HTTP ' + status, worth, status, error.retryAfterMs);
+      } else {
+        retryOrFail(job, String((error && error.message) || error), true);
+      }
+      pump();
+    }
+
+    var init = {};
+    if (spec.init) for (var k in spec.init) init[k] = spec.init[k];
+    init.signal = controller ? controller.signal : undefined;
+    init.priority = job.rank <= 1 ? 'high' : 'low';
+    arm(headersMs, 'no response');
+
+    var httpStatus;
+    Promise.resolve()
+      .then(function () {
+        if (!key || job.skipStore || !store) return fetchImpl(job.url, init);
+        return readStored(key).then(function (hit) {
+          if (token !== job.token) throw new Error('superseded');
+          if (!hit) return fetchImpl(job.url, init);
+          fromStore = true;
+          return byteFetchStoredResponse(hit.blob);
+        });
+      })
+      .then(function (response) {
+        if (token !== job.token) throw new Error('superseded');
+        httpStatus = response && response.status;
+        if (!response || !response.ok) {
+          var refused = new Error('HTTP ' + httpStatus);
+          refused.httpStatus = httpStatus;
+          refused.retryAfterMs = byteFetchRetryAfterMs(response);
+          throw refused;
+        }
+        arm(stallMs, 'no bytes for ' + stallMs + ' ms');
+        if (!response.body || typeof response.body.getReader !== 'function')
+          return;
+        var reader = response.body.getReader();
+        function read() {
+          return reader.read().then(function (part) {
+            if (token !== job.token) throw new Error('superseded');
+            if (part.done) return;
+            arm(stallMs, 'no bytes for ' + stallMs + ' ms');
+            var n = part.value.length;
+            job.loaded += n;
+            job.chunks.push(part.value);
+            count(job, shareOf(job));
+            if (spec.onProgress) spec.onProgress(n);
+            return read();
+          });
+        }
+        return read();
+      })
+      .then(function () {
+        var expected = spec.expectLength;
+        if (
+          typeof expected === 'number' &&
+          expected > 0 &&
+          job.loaded !== expected
+        )
+          throw new Error(
+            'body ended at ' + job.loaded + ' of ' + expected + ' bytes'
+          );
+      })
+      .then(function () {
+        disarm();
+        if (token !== job.token) return;
+        leaveSlot(job);
+        count(job, job.loaded);
+        if (key && !fromStore) keep(key, job.chunks, job.loaded);
+        settle(job, {
+          status: 'ok',
+          chunks: job.chunks,
+          length: job.loaded,
+          httpStatus: httpStatus,
+        });
+        job.chunks = [];
+        pump();
+      }, failed);
+  }
+
+  function request(spec) {
+    var rank = BYTE_FETCH_RANK[spec.priority];
+    var job = {
+      spec: spec,
+      seq: seq++,
+      rank: rank === undefined ? BYTE_FETCH_RANK.soon : rank,
+      size: typeof spec.size === 'number' && spec.size > 0 ? spec.size : 0,
+      state: 'waiting',
+      url: null,
+      host: null,
+      attempt: 0,
+      token: 0,
+      loaded: 0,
+      chunks: [],
+      counted: 0,
+      inSlot: false,
+      background: false,
+      cancelled: false,
+      skipStore: false,
+      abort: function () {},
+      result: null,
+      resolve: null,
+    };
+    var promise = new Promise(function (resolve) {
+      job.resolve = resolve;
+    });
+    begin(job);
+
+    return {
+      promise: promise,
+      get state() {
+        return job.state;
+      },
+      get loaded() {
+        return job.loaded;
+      },
+      raise: function (priority) {
+        var r = BYTE_FETCH_RANK[priority];
+        if (r === undefined || r >= job.rank) return;
+        if (job.rank > 1 && r <= 1) ahead -= job.counted;
+        if (job.state === 'queued') {
+          removeFromQueue(job);
+          job.rank = r;
+          addToQueue(job);
+        } else job.rank = r;
+        pump();
+      },
+      cancel: function () {
+        if (job.state === 'done') return;
+        job.cancelled = true;
+        job.token += 1;
+        if (job.state === 'queued') removeFromQueue(job);
+        job.abort();
+        leaveSlot(job);
+        count(job, 0);
+        job.chunks = [];
+        settle(job, { status: 'cancelled' });
+        pump();
+      },
+      release: function () {
+        if (job.counted === 0 || job.state !== 'done') return;
+        if (job.result && job.result.chunks) job.result.chunks.length = 0;
+        count(job, 0);
+        pump();
+      },
+    };
+  }
+
+  function stats() {
+    return {
+      inFlight: active,
+      queued: queuedCount,
+      peakInFlight: peakInFlight,
+      heldBytes: held,
+      peakHeldBytes: peakHeld,
+      budgetBytes: budget,
+      budgetWaitMs:
+        budgetWaitMs + (budgetWaitSince >= 0 ? now() - budgetWaitSince : 0),
+    };
+  }
+
+  return { request: request, stats: stats };
+}
+
+
+
+var PREFETCH_EVENT_BYTES = 1024 * 1024;
+
+function pickAssetVariant(variants, caps) {
+  if (!Array.isArray(variants) || variants.length === 0) return null;
+  if (!caps) return null;
+
+  var flags = caps.flags | 0;
+  var maxSize = caps.maxTextureSize | 0;
+  var best = null;
+  var bestSize = -1;
+  var bestFormatPriority = -1;
+
+  for (var i = 0; i < variants.length; i++) {
+    var v = variants[i];
+    if (typeof v !== 'string' || v === '') continue;
+
+    var at = 0;
+    while (at < v.length && (v[at] < '0' || v[at] > '9')) at++;
+    if (at === 0 || at === v.length) continue;
+
+    var digits = v.slice(at);
+    if (!/^[0-9]+$/.test(digits)) continue;
+    var size = parseInt(digits, 10);
+    if (!(size > 0) || size > maxSize) continue;
+
+    var format = v.slice(0, at);
+    var formatPriority;
+    if (format === 'astc') {
+      if ((flags & 2) === 0) continue;
+      formatPriority = 1;
+    } else if (format === 'dxt') {
+      if ((flags & 1) === 0) continue;
+      formatPriority = 0;
+    } else {
+      continue;
+    }
+
+    if (
+      size > bestSize ||
+      (size === bestSize && formatPriority > bestFormatPriority)
+    ) {
+      best = v;
+      bestSize = size;
+      bestFormatPriority = formatPriority;
+    }
+  }
+
+  return best;
+}
+
+function pickFallbackVariant(variants, flags) {
+  if (!Array.isArray(variants) || variants.length === 0) return null;
+  flags = flags | 0;
+
+  var best = null;
+  var bestSize = -1;
+  var bestRank = -1;
+  var bestAstc = false;
+
+  for (var i = 0; i < variants.length; i++) {
+    var v = variants[i];
+    if (typeof v !== 'string' || v === '') continue;
+
+    var at = 0;
+    while (at < v.length && (v[at] < '0' || v[at] > '9')) at++;
+    if (at === 0 || at === v.length) continue;
+
+    var digits = v.slice(at);
+    if (!/^[0-9]+$/.test(digits)) continue;
+    var size = parseInt(digits, 10);
+    if (!(size > 0)) continue;
+
+    var format = v.slice(0, at);
+    var supported;
+    var isAstc;
+    if (format === 'dxt') {
+      supported = (flags & 1) !== 0;
+      isAstc = false;
+    } else if (format === 'astc') {
+      supported = (flags & 2) !== 0;
+      isAstc = true;
+    } else {
+      continue;
+    }
+
+    var rank = supported ? 2 : isAstc ? 0 : 1;
+    if (
+      best === null ||
+      rank > bestRank ||
+      (rank === bestRank && size < bestSize) ||
+      (rank === bestRank && size === bestSize && isAstc && !bestAstc)
+    ) {
+      best = v;
+      bestSize = size;
+      bestRank = rank;
+      bestAstc = isAstc;
+    }
+  }
+
+  return best;
+}
+
+var TEXTURE_VARIANT_KEY = /^(.+)-([0-9]+)x([0-9]+)$/;
+
+var SKY_MAX_TEXTURE_SIZE = 4096;
+
+var VARIANT_FORMATS = {
+  'astc-8x8': { needs: 2, rank: 2, hdr: false },
+  bc3: { needs: 1, rank: 1, hdr: false },
+  bc6h: { needs: 4, rank: 3, hdr: true },
+  rgb9e5: { needs: 8, rank: 2, hdr: true },
+  rgbe: { needs: 0, rank: 1, hdr: true },
+};
+
+var AUDIO_SOURCE = /\.(wav|mp3|ogg)$/i;
+
+function pickTextureVariant(keys, caps) {
+  if (!Array.isArray(keys) || !caps) return null;
+
+  var flags =
+    typeof caps.encodedFlags === 'number' ? caps.encodedFlags : caps.flags | 0;
+  var maxSize = caps.maxTextureSize | 0;
+  var gpuMax = caps.gpuMaxTextureSize | 0;
+  var skyLimit =
+    (flags & VARIANT_FORMATS.bc6h.needs) !== 0 && maxSize < SKY_MAX_TEXTURE_SIZE
+      ? SKY_MAX_TEXTURE_SIZE
+      : maxSize;
+  var best = null;
+  var bestSize = -1;
+  var bestRank = 0;
+  var floor = null;
+  var floorSize = 0;
+  var floorRank = 0;
+
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    if (typeof key !== 'string') continue;
+    var m = TEXTURE_VARIANT_KEY.exec(key);
+    if (!m) continue;
+    var width = parseInt(m[2], 10);
+    var height = parseInt(m[3], 10);
+    if (!(width > 0) || !(height > 0)) continue;
+
+    var format = Object.prototype.hasOwnProperty.call(VARIANT_FORMATS, m[1])
+      ? VARIANT_FORMATS[m[1]]
+      : null;
+    if (format === null) continue;
+    if (format.needs !== 0 && (flags & format.needs) === 0) continue;
+
+    var size = width > height ? width : height;
+    if (
+      format.hdr &&
+      (floor === null ||
+        size < floorSize ||
+        (size === floorSize && format.rank > floorRank))
+    ) {
+      floor = key;
+      floorSize = size;
+      floorRank = format.rank;
+    }
+    var limit = format.hdr ? skyLimit : maxSize;
+    if (
+      gpuMax > 0
+        ? width * height > limit * limit || size > gpuMax
+        : size > limit
+    )
+      continue;
+    if (size > bestSize || (size === bestSize && format.rank > bestRank)) {
+      best = key;
+      bestSize = size;
+      bestRank = format.rank;
+    }
+  }
+
+  return best !== null ? best : floor;
+}
+
+function artifactGroups(assets) {
+  var groups = Object.create(null);
+  for (var i = 0; i < assets.length; i++) {
+    var id = assets[i] && assets[i].logical_id;
+    if (typeof id !== 'string' || id.indexOf('artifact/') !== 0) continue;
+    var rest = id.slice('artifact/'.length);
+    var firstSlash = rest.indexOf('/');
+    var lastSlash = rest.lastIndexOf('/');
+    if (firstSlash <= 0 || lastSlash <= firstSlash + 1) continue;
+    var group = rest.slice(0, lastSlash);
+    if (!groups[group]) {
+      groups[group] = {
+        source:
+          rest.slice(0, firstSlash) +
+          '_' +
+          rest.slice(firstSlash + 1, lastSlash),
+        keys: [],
+      };
+    }
+    groups[group].keys.push(rest.slice(lastSlash + 1));
+  }
+  return groups;
+}
+
+function filesThePlayerSkips(assets, caps, originals) {
+  var groups = artifactGroups(assets);
+  var sizes = caps && caps.textureSizes ? caps.textureSizes : null;
+  var atOwnSize = sizes !== null ? pickerCaps(caps) : null;
+
+  var skipped = Object.create(null);
+  for (var name in groups) {
+    if (!Object.prototype.hasOwnProperty.call(groups, name)) continue;
+    var g = groups[name];
+    var pickWith = caps;
+    if (sizes !== null && Object.prototype.hasOwnProperty.call(sizes, name)) {
+      atOwnSize.maxTextureSize = sizes[name];
+      pickWith = atOwnSize;
+    }
+    var picked = pickTextureVariant(g.keys, pickWith);
+    if (loadsOwnFile(originals[name], picked)) picked = null;
+    for (var k = 0; k < g.keys.length; k++) {
+      if (g.keys[k] !== picked && TEXTURE_VARIANT_KEY.test(g.keys[k]))
+        skipped['artifact/' + name + '/' + g.keys[k]] = true;
+    }
+    if (picked !== null) skipped[g.source] = true;
+  }
+
+  for (var j = 0; j < assets.length; j++) {
+    var sourceId = assets[j] && assets[j].logical_id;
+    if (typeof sourceId !== 'string' || !AUDIO_SOURCE.test(sourceId)) continue;
+    var underscore = sourceId.indexOf('_');
+    if (underscore <= 0) continue;
+    var audio = groups[sourceId.slice(0, underscore) + '/self'];
+    if (audio && audio.keys.indexOf('default') !== -1) skipped[sourceId] = true;
+  }
+  return skipped;
+}
+
+function textureVariantCost(key) {
+  var m = typeof key === 'string' ? TEXTURE_VARIANT_KEY.exec(key) : null;
+  if (!m) return 0;
+  var width = parseInt(m[2], 10);
+  var height = parseInt(m[3], 10);
+  if (!(width > 0) || !(height > 0)) return 0;
+  if (m[1] === 'rgbe') return width * height * 8;
+  var block =
+    m[1] === 'astc-8x8'
+      ? 8
+      : m[1] === 'bc3' || m[1] === 'bc6h'
+        ? 4
+        : m[1] === 'rgb9e5'
+          ? 1
+          : 0;
+  var blockBytes = block === 1 ? 4 : 16;
+  if (block === 0) return 0;
+  var bytes = 0;
+  for (;;) {
+    bytes += Math.ceil(width / block) * Math.ceil(height / block) * blockBytes;
+    if (width === 1 && height === 1) return bytes;
+    width = Math.max(1, Math.floor(width / 2));
+    height = Math.max(1, Math.floor(height / 2));
+  }
+}
+
+function originalTextureBytes(width, height, hdr) {
+  if (!(width > 0) || !(height > 0)) return 0;
+  if (hdr) return width * height * 8;
+  var bytes = width * height * 4;
+  return bytes + Math.floor(bytes / 3);
+}
+
+var MIN_HDR_SKY_SIDE = 1024;
+
+function hdrSkyBytes(width, height, shared) {
+  if (!(width > 0) || !(height > 0)) return 0;
+  var side = Math.max(shared, MIN_HDR_SKY_SIDE);
+  if (width > side || height > side) {
+    var scale = Math.fround(side / Math.max(width, height));
+    width = Math.max(4, roundToMultipleOf4(Math.fround(width * scale)));
+    height = Math.max(4, roundToMultipleOf4(Math.fround(height * scale)));
+  }
+  return width * height * 8;
+}
+
+function roundToMultipleOf4(value) {
+  var rounded = Math.round(value);
+  if (rounded - value === 0.5 && rounded % 2 !== 0) rounded--;
+  return Math.floor((rounded + 2) / 4) * 4;
+}
+
+function scalesUniformly(fromWidth, fromHeight, toWidth, toHeight) {
+  if (
+    !(fromWidth > 0) ||
+    !(fromHeight > 0) ||
+    !(toWidth > 0) ||
+    !(toHeight > 0)
+  )
+    return false;
+  var scaleX = Math.fround(toWidth / fromWidth);
+  var scaleY = Math.fround(toHeight / fromHeight);
+  return (
+    Math.abs(Math.fround(scaleX - scaleY)) <=
+    Math.fround(Math.fround(0.01) * Math.max(scaleX, scaleY))
+  );
+}
+
+function loadsOwnFile(original, picked) {
+  if (!original) return false;
+  if (original.exactTexels || picked === null) return true;
+  var record =
+    original.records && typeof original.records === 'object'
+      ? original.records[picked]
+      : null;
+  if (!record || typeof record !== 'object') return false;
+  return !(
+    typeof record.width === 'number' &&
+    typeof record.height === 'number' &&
+    scalesUniformly(
+      record.sourceWidth | 0,
+      record.sourceHeight | 0,
+      record.width | 0,
+      record.height | 0
+    )
+  );
+}
+
+function textureCost(picked, original, shared) {
+  if (!loadsOwnFile(original, picked)) return textureVariantCost(picked);
+  return original.hdrSky
+    ? hdrSkyBytes(original.width, original.height, shared)
+    : original.bytes;
+}
+
+function textureSize(target, minSize, limits) {
+  var size = target > 0 && target < limits.shared ? target : limits.shared;
+  if (minSize > 0) {
+    var floor = Math.max(
+      minSize >> limits.minSizeHalvings,
+      Math.min(minSize, 256)
+    );
+    if (floor > size) size = floor;
+  }
+  return limits.sizeLimit > 0 && size > limits.sizeLimit
+    ? limits.sizeLimit
+    : size;
+}
+
+function gameMemoryLimit(memoryLimitBytes, geometryBytes, crashReduction) {
+  if (typeof memoryLimitBytes === 'number' && memoryLimitBytes < 0) return -1;
+  var geometry =
+    typeof geometryBytes === 'number' && geometryBytes > 0 ? geometryBytes : 0;
+  var divisor =
+    typeof crashReduction === 'number' && crashReduction > 1
+      ? crashReduction
+      : 1;
+  return Math.floor(Math.max(0, memoryLimitBytes - geometry) / divisor);
+}
+
+function pickerCaps(caps) {
+  return {
+    flags: caps.flags,
+    encodedFlags: caps.encodedFlags,
+    maxTextureSize: caps.maxTextureSize,
+    gpuMaxTextureSize: caps.gpuMaxTextureSize,
+  };
+}
+
+function largestVariantSide(keys) {
+  var largest = 0;
+  for (var i = 0; i < keys.length; i++) {
+    var m = TEXTURE_VARIANT_KEY.exec(keys[i]);
+    if (m === null) continue;
+    var side = Math.max(parseInt(m[2], 10), parseInt(m[3], 10));
+    if (side > largest) largest = side;
+  }
+  return largest;
+}
+
+function fitToMemoryLimit(textures, caps) {
+  var sizeLimit = caps.maxTextureSize | 0;
+  var largestTarget = 0;
+  for (var t = 0; t < textures.length; t++) {
+    var target =
+      textures[t].target > 0
+        ? textures[t].target
+        : largestVariantSide(textures[t].keys);
+    if (target > largestTarget) largestTarget = target;
+  }
+  var limits = {
+    shared:
+      largestTarget > 0 && largestTarget < sizeLimit
+        ? largestTarget
+        : sizeLimit,
+    minSizeHalvings: 0,
+    sizeLimit: sizeLimit,
+  };
+  var memoryLimit = caps.memoryLimitBytes;
+  var at = pickerCaps(caps);
+  function fits() {
+    if (memoryLimit < 0) return true;
+    var bytes = 0;
+    for (var i = 0; i < textures.length && bytes <= memoryLimit; i++) {
+      var texture = textures[i];
+      at.maxTextureSize = textureSize(texture.target, texture.minSize, limits);
+      bytes += textureCost(
+        pickTextureVariant(texture.keys, at),
+        texture.original,
+        limits.shared
+      );
+    }
+    return bytes <= memoryLimit;
+  }
+  var fitted = fits();
+  while (!fitted && limits.shared > 256) {
+    limits.shared = Math.max(256, Math.floor(limits.shared / 2));
+    fitted = fits();
+  }
+  if (fitted) return limits;
+  var largestMin = 0;
+  for (var m = 0; m < textures.length; m++)
+    if (textures[m].minSize > largestMin) largestMin = textures[m].minSize;
+  while (largestMin >> limits.minSizeHalvings > 256) {
+    limits.minSizeHalvings++;
+    if (fits()) break;
+  }
+  return limits;
+}
+
+var ENGINE_DEFAULT_MAX_SIZE = 2048;
+
+var LARGEST_MAX_SIZE = 2048;
+var LARGEST_MIN_SIZE = 4096;
+
+var TIER_NAMES = ['low', 'standard', 'high'];
+
+function storedSize(value) {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 2147483647
+    ? value
+    : 0;
+}
+
+function tierValues(settings, tier) {
+  var tiers = settings && typeof settings === 'object' ? settings.tiers : null;
+  var values = tiers && typeof tiers === 'object' ? tiers[tier] : null;
+  return values && typeof values === 'object' ? values : null;
+}
+
+function textureMinSize(own) {
+  return Math.min(
+    storedSize(own && typeof own === 'object' ? own.minSize : undefined),
+    LARGEST_MIN_SIZE
+  );
+}
+
+function storedMaxSize(value) {
+  return Math.min(storedSize(value), LARGEST_MAX_SIZE);
+}
+
+function textureTargetSize(own, project, tier, hdr) {
+  var ownTier = tierValues(own, tier);
+  var size =
+    storedMaxSize(ownTier && ownTier.maxSize) ||
+    storedMaxSize(own && typeof own === 'object' ? own.maxSize : undefined);
+  if (size === 0 && hdr) return 0;
+  if (size === 0) {
+    var projectTier = tierValues(project, tier);
+    size =
+      storedMaxSize(projectTier && projectTier.maxSize) ||
+      storedMaxSize(
+        project && typeof project === 'object' ? project.maxSize : undefined
+      ) ||
+      ENGINE_DEFAULT_MAX_SIZE;
+  }
+  return Math.max(size, textureMinSize(own));
+}
+
+function groupTarget(root, group, tier) {
+  var files = root.assetFiles;
+  var file = files && typeof files === 'object' ? files[group.source] : null;
+  var identity = null;
+  if (file && typeof file === 'object') {
+    if (typeof file.sourceSha256 === 'string' && file.sourceSha256 !== '')
+      identity = file.sourceSha256;
+    else if (typeof file.sha256 === 'string' && file.sha256 !== '')
+      identity = file.sha256;
+  }
+  var stored =
+    identity !== null &&
+    root.textureSettings &&
+    typeof root.textureSettings === 'object'
+      ? root.textureSettings[identity]
+      : null;
+  var own = null;
+  if (typeof stored === 'string') {
+    try {
+      own = JSON.parse(stored);
+    } catch (e) {
+      own = null;
+    }
+  }
+  var sections = root.projectSettings;
+  var project =
+    sections && typeof sections === 'object' ? sections.textures : null;
+  var hdr = false;
+  for (var k = 0; k < group.keys.length && !hdr; k++) {
+    var m = TEXTURE_VARIANT_KEY.exec(group.keys[k]);
+    hdr =
+      m !== null &&
+      Object.prototype.hasOwnProperty.call(VARIANT_FORMATS, m[1]) &&
+      VARIANT_FORMATS[m[1]].hdr;
+  }
+  return {
+    size: textureTargetSize(own, project, tier, hdr),
+    minSize: textureMinSize(own),
+  };
+}
+
+function withTextureBudget(manifest, caps, game) {
+  if (!caps) return caps;
+  var assets = (manifest && manifest.assets) || [];
+  if (!Array.isArray(assets)) return caps;
+  var groups = artifactGroups(assets);
+  var root =
+    game && game.root && typeof game.root === 'object' ? game.root : null;
+  var tier =
+    TIER_NAMES.indexOf(caps.activeTier) >= 0 ? caps.activeTier : 'high';
+  var originals = originalTextures(game);
+  var names = [];
+  var textures = [];
+  for (var name in groups) {
+    if (!Object.prototype.hasOwnProperty.call(groups, name)) continue;
+    var target = root ? groupTarget(root, groups[name], tier) : null;
+    names.push(name);
+    textures.push({
+      keys: groups[name].keys,
+      target: target ? target.size : 0,
+      minSize: target ? target.minSize : 0,
+      original: originals[name] || null,
+    });
+  }
+  var published = Object.create(null);
+  var hasModel = false;
+  for (var a = 0; a < assets.length; a++) {
+    if (!assets[a]) continue;
+    if (typeof assets[a].logical_id === 'string')
+      published[assets[a].logical_id] = true;
+    if (Array.isArray(assets[a].variants) && assets[a].variants.length > 0)
+      hasModel = true;
+  }
+  for (var group in originals) {
+    if (!Object.prototype.hasOwnProperty.call(originals, group)) continue;
+    if (groups[group] || published[originals[group].source] !== true) continue;
+    textures.push({
+      keys: [],
+      target: 0,
+      minSize: 0,
+      original: originals[group],
+    });
+  }
+  if (hasModel && root) {
+    var sections = root.projectSettings;
+    textures.push({
+      keys: [],
+      target: textureTargetSize(
+        null,
+        sections && typeof sections === 'object' ? sections.textures : null,
+        tier,
+        false
+      ),
+      minSize: 0,
+      original: null,
+    });
+  }
+  var budgeted = {};
+  for (var key in caps) {
+    if (Object.prototype.hasOwnProperty.call(caps, key))
+      budgeted[key] = caps[key];
+  }
+  budgeted.memoryLimitBytes = gameMemoryLimit(
+    caps.memoryLimitBytes,
+    root && root.geometryBytes,
+    caps.crashReduction
+  );
+  var limits = fitToMemoryLimit(textures, budgeted);
+  var sizes = Object.create(null);
+  for (var i = 0; i < names.length; i++) {
+    var size = textureSize(textures[i].target, textures[i].minSize, limits);
+    if (size !== limits.shared) sizes[names[i]] = size;
+  }
+  budgeted.maxTextureSize = limits.shared;
+  budgeted.textureSizes = sizes;
+  return budgeted;
+}
+
+var IMPORTED_KINDS = {
+  amModel: true,
+  amTexture: true,
+  amFont: true,
+  amAudio: true,
+  animationClip: true,
+};
+
+var DEFAULT_SCENE_ID = '00000000-0000-0000-0000-0000000000d1';
+
+var GUID_TOKEN =
+  /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
+
+function addGuidTokens(text, into) {
+  if (typeof text !== 'string' || text === '') return;
+  var found = text.match(GUID_TOKEN);
+  if (!found) return;
+  for (var i = 0; i < found.length; i++) into[found[i].toLowerCase()] = true;
+}
+
+function textOf(value) {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function documentsIdsLeadTo(root, assets) {
+  var contentOf = Object.create(null);
+  for (var guid in assets) {
+    if (!Object.prototype.hasOwnProperty.call(assets, guid)) continue;
+    var entry = assets[guid];
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.kind === 'prefab' && typeof entry.prefabContent === 'string')
+      contentOf[guid.toLowerCase()] = entry.prefabContent;
+    else if (entry.kind === 'tile' || entry.kind === 'ruleTile')
+      contentOf[guid.toLowerCase()] = textOf(entry);
+  }
+  var materials = root.materials;
+  if (materials && typeof materials === 'object')
+    for (var m in materials)
+      if (Object.prototype.hasOwnProperty.call(materials, m))
+        contentOf[m.toLowerCase()] = textOf(materials[m]);
+  return contentOf;
+}
+
+function addWhatTheyLeadTo(set, contentOf) {
+  var pending = Object.keys(set);
+  while (pending.length > 0) {
+    var next = contentOf[pending.pop()];
+    if (next === undefined) continue;
+    var found = Object.create(null);
+    addGuidTokens(next, found);
+    for (var g in found)
+      if (!set[g]) {
+        set[g] = true;
+        pending.push(g);
+      }
+  }
+  return set;
+}
+
+function gameWideText(root) {
+  return (
+    textOf(root.sparkScripts || root.studioScripts || '') +
+    '\n' +
+    textOf(root.sequences || '') +
+    '\n' +
+    valuesText(root.shaderGraphs)
+  );
+}
+
+function valuesText(map) {
+  if (!map || typeof map !== 'object') return '';
+  var parts = [];
+  for (var k in map)
+    if (Object.prototype.hasOwnProperty.call(map, k))
+      parts.push(textOf(map[k]));
+  return parts.join('\n');
+}
+
+function sceneAssetGroups(game) {
+  var root = game && game.root;
+  if (!root || typeof root !== 'object') return null;
+  var scenes = root.scenes;
+  if (!scenes || typeof scenes !== 'object' || Array.isArray(scenes))
+    return null;
+  var sceneIds = Object.keys(scenes);
+  if (sceneIds.length < 2) return null;
+  var assets =
+    root.assets &&
+    typeof root.assets === 'object' &&
+    !Array.isArray(root.assets)
+      ? root.assets
+      : {};
+
+  var startupId = null;
+  for (var s = 0; s < sceneIds.length; s++) {
+    var sceneAsset = assets[sceneIds[s]];
+    if (sceneAsset && sceneAsset.isStartup === true) startupId = sceneIds[s];
+  }
+  if (startupId === null)
+    startupId = DEFAULT_SCENE_ID in scenes ? DEFAULT_SCENE_ID : sceneIds[0];
+
+  var contentOf = documentsIdsLeadTo(root, assets);
+
+  function reach(rootText, extraText) {
+    var set = Object.create(null);
+    addGuidTokens(rootText, set);
+    addGuidTokens(extraText, set);
+    return addWhatTheyLeadTo(set, contentOf);
+  }
+
+  function graphText(id) {
+    var scene = scenes[id];
+    return scene && typeof scene === 'object' ? textOf(scene.sceneGraph) : '';
+  }
+
+  var startup = reach(graphText(startupId), gameWideText(root));
+  startup[startupId.toLowerCase()] = true;
+  var later = Object.create(null);
+  for (var o = 0; o < sceneIds.length; o++) {
+    if (sceneIds[o] === startupId) continue;
+    later[sceneIds[o].toLowerCase()] = true;
+    var theirs = reach(graphText(sceneIds[o]), '');
+    for (var t in theirs) if (!startup[t]) later[t] = true;
+  }
+  return { startup: startup, later: later };
+}
+
+function filesNothingLoads(game, ids) {
+  var none = Object.create(null);
+  var root = game && game.root;
+  var assets = root && root.assets;
+  if (!assets || typeof assets !== 'object' || Array.isArray(assets))
+    return none;
+
+  var used = Object.create(null);
+  var scenes = root.scenes;
+  if (scenes && typeof scenes === 'object')
+    for (var s in scenes)
+      if (Object.prototype.hasOwnProperty.call(scenes, s) && scenes[s])
+        addGuidTokens(textOf(scenes[s].sceneGraph), used);
+  addFieldTokens(root.sparkScripts || root.studioScripts, 'source', used);
+  addFieldTokens(root.sequences, 'json', used);
+  addGuidTokens(valuesText(root.shaderGraphs), used);
+  addWhatTheyLeadTo(used, documentsIdsLeadTo(root, assets));
+  addTwoDClipUsage(root, used);
+  if (Object.keys(used).length === 0) return none;
+
+  var skies = root.customSkyboxes;
+  if (skies && typeof skies === 'object')
+    for (var k in skies)
+      if (Object.prototype.hasOwnProperty.call(skies, k) && skies[k])
+        addGuidTokens(skies[k].textureRef, used);
+  addGuidTokens(root.loadingImageId, used);
+  addGuidTokens(textOf(root.projectSettings || ''), used);
+  addGuidTokens(textOf(root.layers || ''), used);
+
+  var unused = Object.create(null);
+  for (var g in assets) {
+    if (!Object.prototype.hasOwnProperty.call(assets, g)) continue;
+    var a = assets[g];
+    if (!a || IMPORTED_KINDS[a.kind] !== true || used[g.toLowerCase()])
+      continue;
+    unused[g.toLowerCase()] = true;
+  }
+
+  var owners = Object.create(null);
+  function own(id, owner) {
+    if (typeof id !== 'string') return;
+    (owners[id] = owners[id] || []).push(owner.toLowerCase());
+  }
+  for (var o in assets) {
+    if (!Object.prototype.hasOwnProperty.call(assets, o)) continue;
+    var e = assets[o];
+    if (!e || typeof e !== 'object') continue;
+    if (Array.isArray(e.publishedFileIds))
+      for (var p = 0; p < e.publishedFileIds.length; p++)
+        own(e.publishedFileIds[p], o);
+    own(e.publishedFileId, o);
+  }
+  var isManifestId = Object.create(null);
+  for (var q = 0; q < ids.length; q++) isManifestId[ids[q]] = true;
+  var derived = root.assetDerived;
+  if (derived && typeof derived === 'object')
+    for (var d in derived)
+      if (Object.prototype.hasOwnProperty.call(derived, d)) {
+        var named = Object.create(null);
+        stringsIn(derived[d], named, 0);
+        for (var fid in named) if (isManifestId[fid] === true) own(fid, d);
+      }
+  for (var i = 0; i < ids.length; i++) {
+    var match = OWNER_IN_ID.exec(ids[i]);
+    if (match) own(ids[i], match[1] || match[2]);
+  }
+
+  var skip = Object.create(null);
+  for (var id in owners) {
+    var list = owners[id];
+    var all = true;
+    for (var j = 0; j < list.length && all; j++) all = unused[list[j]] === true;
+    if (all) skip[id] = true;
+  }
+  return skip;
+}
+
+var OWNER_IN_ID =
+  /^(?:artifact\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\/|([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})_)/;
+
+function stringsIn(value, found, depth) {
+  if (typeof value === 'string') found[value] = true;
+  else if (value && typeof value === 'object' && depth < 8)
+    for (var k in value)
+      if (Object.prototype.hasOwnProperty.call(value, k))
+        stringsIn(value[k], found, depth + 1);
+}
+
+function addFieldTokens(map, field, into) {
+  if (!map || typeof map !== 'object') return;
+  for (var k in map) {
+    if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+    var value = map[k];
+    if (value && typeof value === 'object') value = value[field];
+    addGuidTokens(textOf(value === undefined ? '' : value), into);
+  }
+}
+
+function addTwoDClipUsage(root, used) {
+  var clips = root.animationClips;
+  if (!clips || typeof clips !== 'object') return;
+  var reached = Object.create(null);
+  for (var u in used) reached[u] = true;
+  var controllers = root.animationControllers;
+  if (controllers && typeof controllers === 'object')
+    for (var c in controllers)
+      if (
+        Object.prototype.hasOwnProperty.call(controllers, c) &&
+        used[c.toLowerCase()]
+      )
+        addGuidTokens(textOf(controllers[c]), reached);
+  for (var k in clips)
+    if (
+      Object.prototype.hasOwnProperty.call(clips, k) &&
+      reached[k.toLowerCase()]
+    )
+      addGuidTokens(textOf(clips[k]), used);
+}
+
+function fileOwners(game) {
+  var owners = Object.create(null);
+  var assets = game && game.root && game.root.assets;
+  if (assets && typeof assets === 'object' && !Array.isArray(assets)) {
+    for (var guid in assets) {
+      if (!Object.prototype.hasOwnProperty.call(assets, guid)) continue;
+      var a = assets[guid];
+      if (!a || typeof a !== 'object') continue;
+      var ids = Array.isArray(a.publishedFileIds) ? a.publishedFileIds : [];
+      if (typeof a.publishedFileId === 'string')
+        ids = ids.concat([a.publishedFileId]);
+      for (var i = 0; i < ids.length; i++)
+        if (typeof ids[i] === 'string' && !(ids[i] in owners))
+          owners[ids[i]] = guid.toLowerCase();
+    }
+  }
+  return function (id) {
+    if (typeof id !== 'string') return null;
+    if (id in owners) return owners[id];
+    var match =
+      /^(?:artifact\/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})[/_]/.exec(
+        id
+      );
+    return match ? match[1].toLowerCase() : null;
+  };
+}
+
+function importOrder(game) {
+  var order = Object.create(null);
+  var assets = game && game.root && game.root.assets;
+  var position = 0;
+  if (assets && typeof assets === 'object' && !Array.isArray(assets)) {
+    for (var guid in assets) {
+      if (!Object.prototype.hasOwnProperty.call(assets, guid)) continue;
+      var asset = assets[guid];
+      if (!asset || IMPORTED_KINDS[asset.kind] !== true) continue;
+      var file = Array.isArray(asset.publishedFileIds)
+        ? asset.publishedFileIds[0]
+        : asset.publishedFileId;
+      if (typeof file !== 'string' || file === '') continue;
+      if (!(file in order)) order[file] = position;
+      var group =
+        asset.kind === 'amTexture' && file.indexOf(guid + '_') === 0
+          ? 'artifact/' + guid + '/' + file.slice(guid.length + 1)
+          : asset.kind === 'amAudio'
+            ? 'artifact/' + guid + '/self'
+            : null;
+      if (group !== null && !(group in order)) order[group] = position;
+      position++;
+    }
+  }
+  return function (id) {
+    if (typeof id !== 'string') return Infinity;
+    if (id in order) return order[id];
+    var group =
+      id.indexOf('artifact/') === 0 ? id.slice(0, id.lastIndexOf('/')) : '';
+    return group in order ? order[group] : Infinity;
+  };
+}
+
+function originalTextures(game) {
+  var textures = Object.create(null);
+  var root = game && game.root;
+  var assets = root && root.assets;
+  var files = root && root.assetFiles;
+  var derived = root && root.assetDerived;
+  if (!assets || typeof assets !== 'object' || Array.isArray(assets))
+    return textures;
+  var skyTextures = Object.create(null);
+  var skies = root.customSkyboxes;
+  if (skies && typeof skies === 'object') {
+    for (var id in skies) {
+      if (!Object.prototype.hasOwnProperty.call(skies, id)) continue;
+      var ref = skies[id] && skies[id].textureRef;
+      if (typeof ref === 'string' && ref !== '')
+        skyTextures[ref.split(':')[0].toLowerCase()] = true;
+    }
+  }
+  for (var guid in assets) {
+    if (!Object.prototype.hasOwnProperty.call(assets, guid)) continue;
+    var asset = assets[guid];
+    if (!asset || asset.kind !== 'amTexture') continue;
+    var file = asset.publishedFileId;
+    if (typeof file !== 'string' || file.indexOf(guid + '_') !== 0) continue;
+    var stored = files && typeof files === 'object' ? files[file] : null;
+    var extension =
+      stored && typeof stored.fileExtension === 'string'
+        ? stored.fileExtension.toLowerCase()
+        : '';
+    var path = file.slice(guid.length + 1);
+    var perAsset =
+      derived && typeof derived === 'object' ? derived[guid] : null;
+    textures[guid + '/' + path] = {
+      source: file,
+      records:
+        perAsset && typeof perAsset === 'object'
+          ? perAsset[path] || null
+          : null,
+      exactTexels:
+        !!asset.spriteSettings && asset.spriteSettings.filterMode === 0,
+      bytes: originalTextureBytes(
+        asset.sourceWidth,
+        asset.sourceHeight,
+        extension === 'hdr'
+      ),
+      hdrSky: extension === 'hdr' && skyTextures[guid.toLowerCase()] === true,
+      width: asset.sourceWidth,
+      height: asset.sourceHeight,
+    };
+  }
+  return textures;
+}
+
+var LATER_MIN_BYTES = 16 * 1024 * 1024;
+
+var PREFETCH_STORE_KEY_VERSION = 'p1/';
+
+function declaredSize(sizes, variant) {
+  var size = sizes && typeof sizes === 'object' ? sizes[variant] : undefined;
+  return typeof size === 'number' && isFinite(size) && size > 0 ? size : 0;
+}
+
+function variantContentName(entry, variant) {
+  var maps = [entry.variant_files, entry.variant_sha256];
+  for (var m = 0; m < maps.length; m++) {
+    var name =
+      maps[m] && typeof maps[m] === 'object' ? maps[m][variant] : undefined;
+    if (typeof name === 'string' && name !== '') return name;
+  }
+  return null;
+}
+
+function planPrefetch(manifest, caps, game, options) {
+  var assets = (manifest && manifest.assets) || [];
+  if (!Array.isArray(assets)) assets = [];
+
+  var seen = {};
+  var entries = [];
+  var totalBytes = 0;
+  var skipped = filesThePlayerSkips(assets, caps, originalTextures(game));
+  var ids = [];
+  for (var m = 0; m < assets.length; m++)
+    if (assets[m] && typeof assets[m].logical_id === 'string')
+      ids.push(assets[m].logical_id);
+  var neverLoaded = filesNothingLoads(game, ids);
+  for (var n in neverLoaded) skipped[n] = true;
+  var positionOf = importOrder(game);
+  var position = Object.create(null);
+  var groups = sceneAssetGroups(game);
+  var ownerOf = groups ? fileOwners(game) : null;
+  var neededFirst = Object.create(null);
+
+  var kept = [];
+  for (var s = 0; s < assets.length; s++) {
+    var id = assets[s] && assets[s].logical_id;
+    if (!(typeof id === 'string' && skipped[id] === true)) kept.push(assets[s]);
+  }
+  assets = kept;
+
+  for (var i = 0; i < assets.length; i++) {
+    var a = assets[i];
+    var sha = a && a.sha256;
+    if (typeof sha !== 'string' || sha === '') continue;
+
+    var variant = pickAssetVariant(a.variants, caps);
+    if (variant === null && caps) {
+      variant = pickFallbackVariant(a.variants, caps.flags);
+    }
+    var base = a.encoding === 'br' ? sha + '.br' : sha;
+    var key = variant === null ? base : variant + '_' + sha + '.br';
+    var at = positionOf(a.logical_id);
+    if (!(key in position) || at < position[key]) position[key] = at;
+    if (groups) {
+      var owner = ownerOf(a.logical_id);
+      if (owner === null || !groups.later[owner]) neededFirst[key] = true;
+    }
+    if (seen[key]) continue;
+    seen[key] = true;
+
+    var size = a.size;
+    var declared =
+      typeof size === 'number' && isFinite(size) && size > 0 ? size : 0;
+    var usable = variant === null && declared > 0;
+    var shipped =
+      variant === null ? declared : declaredSize(a.variant_sizes, variant);
+    var hashed = variant === null ? null : variantContentName(a, variant);
+    entries.push({
+      sha256: sha,
+      key: key,
+      url: 'assets/' + key,
+      cacheKey: hashed
+        ? hashed
+        : shipped > 0
+          ? PREFETCH_STORE_KEY_VERSION + key + '@' + shipped
+          : null,
+      size: usable ? declared : 0,
+      budget: declared,
+    });
+  }
+
+  var laterBytes = 0;
+  for (var e = 0; e < entries.length; e++) {
+    entries[e].later = groups !== null && !neededFirst[entries[e].key];
+    if (entries[e].later) laterBytes += entries[e].budget;
+  }
+  var minLater =
+    options && typeof options.minLaterBytes === 'number'
+      ? options.minLaterBytes
+      : LATER_MIN_BYTES;
+  if (laterBytes < minLater)
+    for (var f = 0; f < entries.length; f++) entries[f].later = false;
+  for (var t = 0; t < entries.length; t++)
+    if (!entries[t].later) totalBytes += entries[t].size;
+
+  entries.sort(function (x, y) {
+    if (x.later !== y.later) return x.later ? 1 : -1;
+    var px = position[x.key];
+    var py = position[y.key];
+    return px === py ? 0 : px < py ? -1 : 1;
+  });
+
+  return { entries: entries, totalBytes: totalBytes };
+}
+
+function createPrefetchState(plan) {
+  var cleared = false;
+  var entries = {};
+  var list = (plan && plan.entries) || [];
+  for (var i = 0; i < list.length; i++)
+    entries[list[i].key] = prefetchEntry(list[i]);
+
+  var starter = null;
+  var requester = null;
+  var laterOpener = null;
+
+  function handedOff(e) {
+    if (e.handoff) e.handoff();
+    e.handoff = null;
+  }
+
+  return {
+    version: 1,
+    texts: {
+      'game.json': { state: 'pending', text: null },
+      'manifest.json': { state: 'pending', text: null },
+    },
+    entries: entries,
+    loadedBytes: 0,
+    totalBytes: (plan && plan.totalBytes) || 0,
+    heldBytes: 0,
+    heldPeakBytes: 0,
+    capWaitMs: 0,
+    laterOpen: false,
+
+    takeInto: function (key, heap, at, capacity, onChunkReleased) {
+      var e = entries[key];
+      if (!e || e.state !== 'ready') return 0;
+      var total = 0;
+      var j;
+      for (j = 0; j < e.chunks.length; j++) total += e.chunks[j].length;
+      var held = e.chunks.length;
+      if (total <= capacity) {
+        for (j = 0; j < e.chunks.length; j++) {
+          heap.set(e.chunks[j], at);
+          at += e.chunks[j].length;
+          e.chunks[j] = null;
+          held -= 1;
+          if (onChunkReleased) onChunkReleased(held, e.chunks[j]);
+        }
+      } else {
+        total = 0;
+      }
+      e.chunks = [];
+      e.state = 'taken';
+      handedOff(e);
+      return total;
+    },
+
+    start: function (key) {
+      var e = entries[key];
+      if (!e || (e.state !== 'queued' && e.state !== 'pending') || !starter)
+        return false;
+      starter(key, 'now');
+      return true;
+    },
+
+    raise: function (key) {
+      var e = entries[key];
+      if (!e || (e.state !== 'queued' && e.state !== 'pending') || !starter)
+        return false;
+      starter(key, 'next');
+      return true;
+    },
+
+    request: function (key, priority) {
+      var known = entries[key];
+      if (
+        !key ||
+        (known && known.state !== 'taken' && known.state !== 'dropped') ||
+        !requester ||
+        cleared
+      )
+        return false;
+      entries[key] = prefetchEntry({
+        key: key,
+        size: known ? known.size : 0,
+        budget: known ? known.budget : 0,
+      });
+      requester(key, priority === 'next' ? 'next' : 'now');
+      return true;
+    },
+
+    lend: function (key) {
+      var e = entries[key];
+      if (!e || e.state !== 'ready') return null;
+      var chunks = e.chunks;
+      e.url = URL.createObjectURL(new Blob(chunks));
+      chunks.length = 0;
+      e.chunks = [];
+      e.state = 'lent';
+      return e.url;
+    },
+
+    release: function (key) {
+      var e = entries[key];
+      if (!e || e.state !== 'lent') return;
+      URL.revokeObjectURL(e.url);
+      e.url = null;
+      e.state = 'taken';
+      handedOff(e);
+    },
+
+    abandon: function (key) {
+      var e = entries[key];
+      if (
+        !e ||
+        e.state === 'taken' ||
+        e.state === 'failed' ||
+        e.state === 'dropped'
+      )
+        return;
+      this.loadedBytes -= e.counted;
+      if (this.loadedBytes < 0) this.loadedBytes = 0;
+      e.counted = 0;
+      e.chunks = [];
+      e.state = 'dropped';
+      handedOff(e);
+      if (e.abort) e.abort();
+    },
+
+    takeText: function (key) {
+      var t = this.texts[key];
+      if (!t || t.state !== 'ready') return null;
+      var text = t.text;
+      t.text = null;
+      t.state = 'taken';
+      return text;
+    },
+
+    publishText: function (key, text) {
+      var slot = this.texts[key];
+      if (!slot || slot.state !== 'pending') return;
+      this.texts[key] = {
+        state: typeof text === 'string' && text !== '' ? 'ready' : 'failed',
+        text: typeof text === 'string' && text !== '' ? text : null,
+      };
+    },
+
+    clear: function () {
+      cleared = true;
+      for (var key in entries) {
+        if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        var e = entries[key];
+        if (e.state === 'lent') URL.revokeObjectURL(e.url);
+        e.chunks = [];
+        e.state = 'failed';
+        handedOff(e);
+        if (e.abort) e.abort();
+      }
+      this.texts['game.json'] = { state: 'failed', text: null };
+      this.texts['manifest.json'] = { state: 'failed', text: null };
+      this.loadedBytes = 0;
+    },
+
+    isCleared: function () {
+      return cleared;
+    },
+
+    onStart: function (fn) {
+      starter = fn;
+    },
+    onRequest: function (fn) {
+      requester = fn;
+    },
+    onLaterOpen: function (fn) {
+      laterOpener = fn;
+    },
+
+    startLater: function () {
+      if (this.laterOpen) return;
+      this.laterOpen = true;
+      if (laterOpener) laterOpener();
+    },
+  };
+}
+
+function prefetchEntry(planEntry) {
+  return {
+    state: 'queued',
+    loaded: 0,
+    counted: 0,
+    size: planEntry.size,
+    budget: planEntry.budget || 0,
+    chunks: [],
+    abort: null,
+    handoff: null,
+  };
+}
+
+function runPrefetch(plan, state, options) {
+  var opts = options || {};
+  var base = opts.base || '';
+  var fetcher = opts.fetcher;
+  var onEvent = opts.onEvent || function () {};
+  var entries = (plan && plan.entries) || [];
+
+  if (!fetcher || entries.length === 0) {
+    onEvent({
+      loadedBytes: state.loadedBytes,
+      totalBytes: state.totalBytes,
+      done: true,
+      failed: 0,
+    });
+    return Promise.resolve();
+  }
+
+  ['heldBytes', 'heldPeakBytes', 'capWaitMs'].forEach(function (name) {
+    var reading = {
+      heldBytes: 'heldBytes',
+      heldPeakBytes: 'peakHeldBytes',
+      capWaitMs: 'budgetWaitMs',
+    }[name];
+    Object.defineProperty(state, name, {
+      configurable: true,
+      enumerable: true,
+      get: function () {
+        return fetcher.stats()[reading];
+      },
+    });
+  });
+
+  var failed = 0;
+  var sinceEvent = 0;
+  var remaining = 0;
+  var finish;
+  var finished = new Promise(function (resolve) {
+    finish = resolve;
+  });
+
+  function emit(done) {
+    onEvent({
+      loadedBytes: state.loadedBytes,
+      totalBytes: state.totalBytes,
+      done: done,
+      failed: failed,
+    });
+  }
+
+  var byKey = {};
+  for (var k = 0; k < entries.length; k++) byKey[entries[k].key] = entries[k];
+
+  function track(planEntry) {
+    remaining += 1;
+    var done = false;
+    return function () {
+      if (done) return;
+      done = true;
+      remaining -= 1;
+      if (remaining === 0) {
+        emit(true);
+        finish();
+      }
+    };
+  }
+
+  var settledFor = {};
+
+  function fetchOne(planEntry, priority) {
+    var entry = state.entries[planEntry.key];
+    if (!entry || entry.job || entry.state !== 'queued') return;
+    var settled = settledFor[planEntry.key];
+    var job = fetcher.request({
+      url: base + planEntry.url,
+      cacheKey: planEntry.cacheKey,
+      priority: priority,
+      size: planEntry.budget || planEntry.size,
+      expectLength: planEntry.size,
+      onStart: function () {
+        if (entry.state === 'queued') entry.state = 'pending';
+      },
+      onProgress: function (n) {
+        if (entry.state !== 'pending' || state.isCleared()) return;
+        entry.loaded += n;
+        if (entry.loaded <= entry.counted) return;
+        var gained = entry.loaded - entry.counted;
+        entry.counted = entry.loaded;
+        state.loadedBytes += gained;
+        sinceEvent += gained;
+        if (sinceEvent >= PREFETCH_EVENT_BYTES) {
+          sinceEvent = 0;
+          emit(false);
+        }
+      },
+    });
+    entry.job = job;
+    entry.abort = function () {
+      job.cancel();
+    };
+    job.promise.then(function (result) {
+      if (
+        result.status === 'ok' &&
+        entry.state === 'pending' &&
+        !state.isCleared()
+      ) {
+        entry.chunks = result.chunks;
+        entry.loaded = result.length;
+        entry.state = 'ready';
+        entry.handoff = function () {
+          job.release();
+        };
+      } else if (result.status === 'ok') {
+        job.release();
+      } else if (
+        result.status !== 'cancelled' &&
+        entry.state !== 'failed' &&
+        entry.state !== 'dropped'
+      ) {
+        entry.chunks = [];
+        entry.state = 'failed';
+        failed += 1;
+      }
+      settled();
+    });
+  }
+
+  for (var p = 0; p < entries.length; p++) {
+    var key = entries[p].key;
+    settledFor[key] = track(entries[p]);
+    if (state.entries[key])
+      state.entries[key].abort = (function (done) {
+        return function () {
+          done();
+        };
+      })(settledFor[key]);
+  }
+
+  state.onStart(function (key, priority) {
+    var entry = state.entries[key];
+    if (entry.job) entry.job.raise(priority);
+    else fetchOne(byKey[key], priority);
+  });
+
+  state.onRequest(function (key, priority) {
+    byKey[key] = byKey[key] || {
+      key: key,
+      url: 'assets/' + key,
+      size: 0,
+      budget: 0,
+    };
+    settledFor[key] = track(byKey[key]);
+    fetchOne(byKey[key], priority);
+  });
+
+  function openLater() {
+    for (var i = 0; i < entries.length; i++)
+      if (entries[i].later) fetchOne(entries[i], 'later');
+  }
+  state.onLaterOpen(openLater);
+
+  for (var i = 0; i < entries.length; i++)
+    if (!entries[i].later) fetchOne(entries[i], 'soon');
+  if (state.laterOpen) openLater();
+
+  return finished;
+}
+
+
+
+var GPU_FLAG_DXT = 1;
+var GPU_FLAG_ASTC = 2;
+var GPU_FLAG_BC6H = 4;
+var GPU_FLAG_RGB9E5 = 8;
+
+function floorPackagedFlags(flags) {
+  if ((flags & 3) === 0) flags |= 1;
+  return flags;
+}
+
+function rendererHolds(renderer, contains) {
+  var all = typeof contains === 'string' ? [contains] : contains;
+  for (var i = 0; i < all.length; i++)
+    if ((renderer || '').indexOf(all[i]) < 0) return false;
+  return true;
+}
+
+function rowMatches(row, facts) {
+  if (typeof row.aboveGB === 'number' && !(facts.memoryGB > row.aboveGB))
+    return false;
+  if (typeof row.atLeastGB === 'number' && !(facts.memoryGB >= row.atLeastGB))
+    return false;
+  if (
+    row.gpuRendererContains !== undefined &&
+    !rendererHolds(facts.gpuRenderer, row.gpuRendererContains)
+  )
+    return false;
+  return true;
+}
+
+function firstRow(rows, facts) {
+  for (var i = 0; i < rows.length; i++)
+    if (rowMatches(rows[i], facts)) return rows[i];
+  throw new Error(
+    'A list in the device table has no row for this device; end it with a row that has no condition.'
+  );
+}
+
+function tierRows(facts, table) {
+  return facts.isMobile ? table.tier.mobile.byMemory : table.tier.desktop;
+}
+
+function withAssumedMemory(facts, table) {
+  if (!facts.isMobile || facts.memoryGB > 0) return facts;
+  var assumed = {};
+  for (var k in facts) assumed[k] = facts[k];
+  assumed.memoryGB = table.mobileNoMemoryGB;
+  return assumed;
+}
+
+function crashReduction() {
+  try {
+    var session =
+      typeof window === 'undefined' ? null : window.__unityStudioSession;
+    var reduction = session ? session.reduction : 1;
+    return typeof reduction === 'number' && reduction > 1 ? reduction : 1;
+  } catch (e) {
+    return 1;
+  }
+}
+
+var MAX_VARIANT_SIDE = 8192;
+
+var BYTES_PER_GB = 1024 * 1024 * 1024;
+
+var TEXTURE_BUDGET_BANDS = 'bands';
+var TEXTURE_BUDGET_MEMORY = 'memory';
+
+function textureBudgetMode(search, warn) {
+  var value = null;
+  try {
+    value = new URLSearchParams(search || '').get('textureBudget');
+  } catch (e) {
+    return TEXTURE_BUDGET_BANDS;
+  }
+  if (value === TEXTURE_BUDGET_MEMORY) return TEXTURE_BUDGET_MEMORY;
+  if (
+    value !== null &&
+    value !== TEXTURE_BUDGET_BANDS &&
+    typeof warn === 'function'
+  )
+    warn(
+      '[Player] Ignored ?textureBudget=' +
+        value +
+        ": it takes 'memory' or 'bands'. Sizing textures by the memory bands."
+    );
+  return TEXTURE_BUDGET_BANDS;
+}
+
+function decideDevice(facts, table, mode) {
+  facts = withAssumedMemory(facts, table);
+  var tier = firstRow(tierRows(facts, table), facts).tier;
+  if (mode !== TEXTURE_BUDGET_MEMORY) {
+    var bands = table.bands;
+    var hasMemory = facts.memoryGB > 0;
+    var band = facts.isMobile ? bands.mobile : bands.desktop;
+    return {
+      tier: tier,
+      textureSizeLimit: hasMemory
+        ? firstRow(band.byMemory, facts).limit
+        : band.noMemory,
+      memoryLimitBytes: -1,
+      textureBudget: TEXTURE_BUDGET_BANDS,
+    };
+  }
+  var rule = facts.isMobile
+    ? table.memoryLimit.mobile
+    : table.memoryLimit.desktop;
+  var memoryGB = facts.memoryGB > 0 ? facts.memoryGB : rule.noMemoryGB;
+  return {
+    tier: tier,
+    textureSizeLimit: MAX_VARIANT_SIDE,
+    memoryLimitBytes: Math.floor(memoryGB * BYTES_PER_GB * rule.fraction),
+    textureBudget: TEXTURE_BUDGET_MEMORY,
+  };
+}
+
+function settleDevice(facts, table, hasGpuContext, mode, crash) {
+  var decision = decideDevice(facts, table, mode);
+  var limit = decision.textureSizeLimit;
+  if (decision.textureBudget === TEXTURE_BUDGET_BANDS && crash > 1)
+    limit = Math.max(Math.floor(limit / crash), Math.min(limit, 256));
+  var gpuMax = hasGpuContext
+    ? facts.gpuMaxTextureSize
+    : table.textureSizeLimit.noGpuContext;
+  if (gpuMax > 0 && limit > gpuMax) limit = gpuMax;
+  return {
+    tier: decision.tier,
+    textureSizeLimit: limit,
+    memoryLimitBytes: decision.memoryLimitBytes,
+    textureBudget: decision.textureBudget,
+  };
+}
+
+function capsFromAdapter(adapter) {
+  var flags = 0;
+  try {
+    var features = adapter && adapter.features;
+    if (features && typeof features.has === 'function') {
+      if (features.has('texture-compression-bc'))
+        flags |= GPU_FLAG_DXT | GPU_FLAG_BC6H;
+      if (features.has('texture-compression-astc')) flags |= GPU_FLAG_ASTC;
+    }
+  } catch (e) {
+    return null;
+  }
+  flags |= GPU_FLAG_RGB9E5;
+  var max = 0;
+  var maxBuffer = 0;
+  try {
+    var limits = adapter && adapter.limits;
+    if (limits && typeof limits.maxTextureDimension2D === 'number')
+      max = limits.maxTextureDimension2D;
+    if (limits && typeof limits.maxBufferSize === 'number')
+      maxBuffer = limits.maxBufferSize;
+  } catch (e) {
+    max = 0;
+    maxBuffer = 0;
+  }
+  return {
+    flags: flags,
+    encodedFlags: flags,
+    maxTextureSize: max,
+    maxBufferSize: maxBuffer,
+  };
+}
+
+function capsFromWebGl(gl) {
+  var flags = 0;
+  var encodedFlags = 0;
+  var max = 0;
+  try {
+    var s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
+    var s3tcSrgb = gl.getExtension('WEBGL_compressed_texture_s3tc_srgb');
+    if (s3tc || s3tcSrgb) flags |= GPU_FLAG_DXT;
+    if (s3tc && s3tcSrgb) encodedFlags |= GPU_FLAG_DXT;
+    if (gl.getExtension('WEBGL_compressed_texture_astc')) {
+      flags |= GPU_FLAG_ASTC;
+      encodedFlags |= GPU_FLAG_ASTC;
+    }
+    if (gl.getExtension('EXT_texture_compression_bptc')) {
+      flags |= GPU_FLAG_BC6H;
+      encodedFlags |= GPU_FLAG_BC6H;
+    }
+    if (typeof gl.texImage3D === 'function') {
+      flags |= GPU_FLAG_RGB9E5;
+      encodedFlags |= GPU_FLAG_RGB9E5;
+    }
+    var m = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if (typeof m === 'number' && m > 0) max = m;
+  } catch (e) {
+    return null;
+  }
+  return {
+    flags: flags,
+    encodedFlags: encodedFlags,
+    maxTextureSize: max,
+    maxBufferSize: 0,
+  };
+}
+
+function readGpuRenderer(gl) {
+  try {
+    var ext = gl.getExtension('WEBGL_debug_renderer_info');
+    var r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+    return typeof r === 'string' ? r : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function rendererCarriesDeviceId(nav) {
+  try {
+    return !!(nav && nav.userAgentData);
+  } catch (e) {
+    return false;
+  }
+}
+
+function releaseGl(gl) {
+  try {
+    var ext = gl.getExtension('WEBGL_lose_context');
+    if (ext) ext.loseContext();
+  } catch (e) {
+  }
+}
+
+var QUALITY_TIER_KEY_PREFIX = 'unityStudio.qualityTier:';
+var TIER_NAMES = ['low', 'standard', 'high'];
+
+function openTierStore(win, game) {
+  var key = QUALITY_TIER_KEY_PREFIX + game;
+  return {
+    read: function () {
+      try {
+        var value = win.localStorage.getItem(key);
+        return TIER_NAMES.indexOf(value) >= 0 ? value : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    save: function (tier) {
+      try {
+        win.localStorage.setItem(key, tier);
+      } catch (e) {
+      }
+    },
+    remove: function () {
+      try {
+        win.localStorage.removeItem(key);
+      } catch (e) {
+      }
+    },
+  };
+}
+
+function probeGpuCaps(adapter, makeGl, table, savedTier, mode) {
+  var caps = adapter ? capsFromAdapter(adapter) : null;
+  var nav = typeof navigator === 'undefined' ? null : navigator;
+  var scr = typeof screen === 'undefined' ? null : screen;
+  var dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : undefined;
+  var memoryGB = 0;
+  try {
+    if (nav && typeof nav.deviceMemory === 'number')
+      memoryGB = nav.deviceMemory;
+  } catch (e) {
+    memoryGB = 0;
+  }
+  var pixelRatio = dpr || 1;
+  var facts = {
+    isMobile: detectMobile(nav, scr, dpr, table),
+    memoryGB: memoryGB,
+    gpuRenderer: '',
+    gpuMaxTextureSize: 0,
+    maxBufferSize: 0,
+    screenWidth: scr ? Math.round(scr.width * pixelRatio) : 0,
+    screenHeight: scr ? Math.round(scr.height * pixelRatio) : 0,
+  };
+
+  var readsRenderer =
+    (facts.isMobile || rendererCarriesDeviceId(nav)) &&
+    tierRows(facts, table).some(function (row) {
+      return row.gpuRendererContains !== undefined;
+    });
+  if ((caps === null || readsRenderer) && typeof makeGl === 'function') {
+    var gl = null;
+    try {
+      gl = makeGl();
+    } catch (e) {
+      gl = null;
+    }
+    if (gl) {
+      facts.gpuRenderer = readGpuRenderer(gl);
+      if (caps === null) caps = capsFromWebGl(gl);
+      releaseGl(gl);
+    }
+  }
+  if (caps !== null) {
+    facts.gpuMaxTextureSize = caps.maxTextureSize;
+    facts.maxBufferSize = caps.maxBufferSize;
+  }
+
+  var crash = crashReduction();
+  var decision = settleDevice(facts, table, caps !== null, mode, crash);
+  return {
+    flags: caps ? floorPackagedFlags(caps.flags) : GPU_FLAG_DXT,
+    encodedFlags: caps ? caps.encodedFlags : 0,
+    maxTextureSize: decision.textureSizeLimit,
+    gpuMaxTextureSize: caps
+      ? Math.min(caps.maxTextureSize, MAX_VARIANT_SIDE)
+      : 0,
+    memoryLimitBytes: decision.memoryLimitBytes,
+    textureBudget: decision.textureBudget,
+    crashReduction: crash,
+    tier: decision.tier,
+    activeTier: savedTier || decision.tier,
+    facts: facts,
+  };
+}
+
+
+
+var audioGuardInstalled = false;
+
+function installAudioAutoplayGuard() {
+  if (audioGuardInstalled) return;
+  var activation = navigator.userActivation;
+  if (!activation || typeof AudioContext === 'undefined') return;
+
+  var attempted = new WeakSet();
+  var originalResume = AudioContext.prototype.resume;
+  AudioContext.prototype.resume = function resume() {
+    if (!activation.hasBeenActive && this.state === 'suspended') {
+      if (attempted.has(this)) return Promise.resolve();
+      attempted.add(this);
+    }
+    return originalResume.call(this);
+  };
+  audioGuardInstalled = true;
+}
+
+
+
+var SESSION_STORAGE_KEY = 'unityStudio.session';
+var SESSION_TAB_KEY = 'unityStudio.sessionTab';
+var HEARTBEAT_MS = 10000;
+var STALE_MS = 45000;
+var CONFIRM_HEARTBEATS = 6;
+var LATE_HEARTBEAT_MS = 2 * HEARTBEAT_MS;
+var HIDDEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+var MAX_REASON_LENGTH = 200;
+var UNCLEAN_EXIT = 'unclean-exit';
+var REDUCTION_STORAGE_KEY = 'unityStudio.textureReduction';
+var MAX_REDUCTION = 16;
+var NON_MEMORY_KINDS = { 'boot-failed': true, 'gpu-lost': true };
+var OUT_OF_MEMORY =
+  /out of memory|Cannot enlarge memory arrays|could not allocate memory|Invalid (array buffer|typed array) length|Maximum memory size exceeded|\bOOM\b/i;
+var MAX_REDUCTION_GAMES = 50;
+
+function readSessions(storage) {
+  try {
+    var raw = storage.getItem(SESSION_STORAGE_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeSessions(storage, sessions) {
+  try {
+    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessions));
+  } catch (e) {
+  }
+}
+
+function tabId(tabStorage, random) {
+  var id = null;
+  try {
+    id = tabStorage.getItem(SESSION_TAB_KEY);
+  } catch (e) {
+    id = null;
+  }
+  if (id) return id;
+  id = random().toString(36).slice(2, 10) + Date.now().toString(36);
+  try {
+    tabStorage.setItem(SESSION_TAB_KEY, id);
+  } catch (e) {
+  }
+  return id;
+}
+
+function deadSession(entry) {
+  return {
+    kind: entry.state === 'crashed' ? entry.kind || null : UNCLEAN_EXIT,
+    reason: entry.state === 'crashed' ? entry.reason || null : null,
+    phase: entry.phase || null,
+    ts: entry.ts,
+  };
+}
+
+function entryGame(entry) {
+  return typeof entry.game === 'string' ? entry.game : '';
+}
+
+function settleSessions(sessions, ownId, now) {
+  var crashes = {};
+  var suspects = {};
+  var kept = {};
+  for (var id in sessions) {
+    if (!Object.prototype.hasOwnProperty.call(sessions, id)) continue;
+    var entry = sessions[id];
+    if (!entry || typeof entry !== 'object' || typeof entry.ts !== 'number')
+      continue;
+    var expired = now - entry.ts > HIDDEN_TTL_MS;
+    if (entry.state === 'running' && id !== ownId && !expired) {
+      kept[id] = entry;
+      if (now - entry.ts > STALE_MS) suspects[id] = entry.ts;
+      continue;
+    }
+    var dead =
+      entry.state === 'crashed' || (entry.state === 'running' && id === ownId);
+    if (dead) {
+      var game = entryGame(entry);
+      if (!crashes[game] || entry.ts > crashes[game].ts)
+        crashes[game] = deadSession(entry);
+      continue;
+    }
+    if (
+      (entry.state === 'hidden' || entry.state === 'charged') &&
+      !expired &&
+      id !== ownId
+    )
+      kept[id] = entry;
+  }
+  return { crashes: crashes, suspects: suspects, sessions: kept };
+}
+
+function chargeSuspects(sessions, reductions, suspects, game, now) {
+  var crashes = {};
+  var charged = [];
+  for (var id in suspects) {
+    if (!Object.prototype.hasOwnProperty.call(suspects, id)) continue;
+    var entry = sessions[id];
+    if (
+      !entry ||
+      entry.state !== 'running' ||
+      entry.ts !== suspects[id] ||
+      now - entry.ts <= STALE_MS
+    )
+      continue;
+    var g = entryGame(entry);
+    if (!crashes[g] || entry.ts > crashes[g].ts)
+      crashes[g] = deadSession(entry);
+    charged.push(id);
+  }
+  var before = {};
+  for (var key in crashes)
+    before[key] = reductions[key]
+      ? validReduction(reductions[key].reduction)
+      : 1;
+  var applied = applyCrashes(reductions, crashes, game, now);
+  var refundable = {};
+  for (var g2 in before) {
+    var after = applied.reductions[g2] ? applied.reductions[g2].reduction : 1;
+    refundable[g2] = after !== before[g2];
+  }
+  for (var i = 0; i < charged.length; i++) {
+    var e = sessions[charged[i]];
+    var eg = entryGame(e);
+    sessions[charged[i]] = {
+      state: 'charged',
+      game: eg,
+      phase: e.phase || null,
+      raised: refundable[eg] === true,
+      ts: e.ts,
+    };
+    refundable[eg] = false;
+  }
+  return { sessions: sessions, reductions: applied.reductions };
+}
+
+function refundCharge(reductions, game) {
+  var stored = reductions[game];
+  if (!stored) return reductions;
+  var r = validReduction(stored.reduction) / 2;
+  if (r > 1) reductions[game] = { reduction: r, ts: stored.ts };
+  else delete reductions[game];
+  return reductions;
+}
+
+function validReduction(value) {
+  for (var r = 2; r <= MAX_REDUCTION; r *= 2) if (value === r) return r;
+  return 1;
+}
+
+function readReductions(storage) {
+  try {
+    var raw = storage.getItem(REDUCTION_STORAGE_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeReductions(storage, reductions) {
+  try {
+    storage.setItem(REDUCTION_STORAGE_KEY, JSON.stringify(reductions));
+  } catch (e) {
+  }
+}
+
+function isOutOfMemory(message) {
+  return OUT_OF_MEMORY.test(String(message));
+}
+
+function nextReduction(current, crash) {
+  if (!crash || NON_MEMORY_KINDS[crash.kind]) return current;
+  return Math.min(Math.max(current * 2, 2), MAX_REDUCTION);
+}
+
+function applyCrashes(reductions, crashes, game, now) {
+  var next = {};
+  var key;
+  for (key in reductions) {
+    if (!Object.prototype.hasOwnProperty.call(reductions, key)) continue;
+    var stored = reductions[key];
+    if (!stored || typeof stored !== 'object' || typeof stored.ts !== 'number')
+      continue;
+    var r = validReduction(stored.reduction);
+    if (r > 1) next[key] = { reduction: r, ts: stored.ts };
+  }
+  for (key in crashes) {
+    if (!key || !Object.prototype.hasOwnProperty.call(crashes, key)) continue;
+    var current = next[key] ? next[key].reduction : 1;
+    var raised = nextReduction(current, crashes[key]);
+    if (raised !== current) next[key] = { reduction: raised, ts: now };
+  }
+  if (next[game]) next[game].ts = now;
+
+  var keys = Object.keys(next);
+  if (keys.length > MAX_REDUCTION_GAMES) {
+    keys.sort(function (a, b) {
+      return next[b].ts - next[a].ts;
+    });
+    for (var i = MAX_REDUCTION_GAMES; i < keys.length; i++)
+      delete next[keys[i]];
+  }
+  return { reductions: next, reduction: next[game] ? next[game].reduction : 1 };
+}
+
+var GPU_LOSS_STORAGE_KEY = 'unityStudio.gpuLosses';
+var GPU_LOSS_WINDOW_MS = 24 * 60 * 60 * 1000;
+var SAFE_MODE_LOSSES = 2;
+var MAX_GPU_LOSS_SCOPES = 50;
+var gpuLossStorageWarned = false;
+
+function warnGpuLossStorage(error) {
+  if (gpuLossStorageWarned) return;
+  gpuLossStorageWarned = true;
+  console.warn('[shader-safe-mode] the GPU-loss record is unavailable:', error);
+}
+
+function readGpuLosses(storage, now) {
+  var kept = {};
+  try {
+    var raw = storage.getItem(GPU_LOSS_STORAGE_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      return kept;
+    for (var scope in parsed) {
+      if (!Object.prototype.hasOwnProperty.call(parsed, scope)) continue;
+      var times = parsed[scope];
+      if (!Array.isArray(times)) continue;
+      var live = [];
+      for (var i = 0; i < times.length; i++) {
+        var t = times[i];
+        if (typeof t === 'number' && t <= now && now - t < GPU_LOSS_WINDOW_MS)
+          live.push(t);
+      }
+      if (live.length > 0) kept[scope] = live;
+    }
+  } catch (e) {
+    warnGpuLossStorage(e);
+  }
+  return kept;
+}
+
+function writeGpuLosses(storage, record) {
+  try {
+    storage.setItem(GPU_LOSS_STORAGE_KEY, JSON.stringify(record));
+    return true;
+  } catch (e) {
+    warnGpuLossStorage(e);
+    return false;
+  }
+}
+
+function latestLoss(times) {
+  return Math.max.apply(null, times);
+}
+
+function recordGpuLoss(storage, scope, at, now) {
+  var record = readGpuLosses(storage, now);
+  var times = (record[scope] || []).concat([at]);
+  times.sort(function (a, b) {
+    return a - b;
+  });
+  record[scope] = times.slice(-SAFE_MODE_LOSSES);
+  var scopes = Object.keys(record);
+  if (scopes.length > MAX_GPU_LOSS_SCOPES) {
+    scopes.sort(function (a, b) {
+      return latestLoss(record[b]) - latestLoss(record[a]);
+    });
+    for (var i = MAX_GPU_LOSS_SCOPES; i < scopes.length; i++)
+      delete record[scopes[i]];
+  }
+  writeGpuLosses(storage, record);
+}
+
+function inShaderSafeMode(storage, scope, now) {
+  var times = readGpuLosses(storage, now)[scope];
+  return !!times && times.length >= SAFE_MODE_LOSSES;
+}
+
+function clearGpuLosses(storage, scope, now) {
+  var record = readGpuLosses(storage, now);
+  if (!record[scope]) return true;
+  delete record[scope];
+  if (writeGpuLosses(storage, record)) return true;
+  try {
+    storage.removeItem(GPU_LOSS_STORAGE_KEY);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function startSessionTracking(env) {
+  var storage = env.storage;
+  var now = env.now || Date.now;
+  var game = typeof env.game === 'string' ? env.game : '';
+  var id = tabId(env.tabStorage, env.random || Math.random);
+
+  var settled = settleSessions(readSessions(storage), id, now());
+  writeSessions(storage, settled.sessions);
+  var previousCrash = settled.crashes[game] || null;
+
+  var applied = applyCrashes(
+    readReductions(storage),
+    settled.crashes,
+    game,
+    now()
+  );
+  writeReductions(storage, applied.reductions);
+  var reduction = applied.reduction;
+
+  var shaderSafeMode = inShaderSafeMode(storage, game, now());
+
+  var phase = 'boot';
+  var gpuLossNoted = false;
+  var heartbeat = 0;
+  var crashed = false;
+  var suspects = settled.suspects;
+  var hasSuspects = Object.keys(suspects).length > 0;
+  var lastBeat = 0;
+  var onTimeBeats = 0;
+
+  var write = function (state, extra) {
+    if (crashed) return;
+    var sessions = readSessions(storage);
+    var previous = sessions[id];
+    if (previous && previous.state === 'charged') {
+      if (previous.raised)
+        writeReductions(
+          storage,
+          refundCharge(readReductions(storage), entryGame(previous))
+        );
+    }
+    var entry = { state: state, game: game, phase: phase, ts: now() };
+    if (extra) {
+      entry.kind = extra.kind;
+      entry.reason = extra.reason;
+    }
+    sessions[id] = entry;
+    writeSessions(storage, sessions);
+  };
+
+  var stopHeartbeat = function () {
+    if (heartbeat) {
+      env.window.clearInterval(heartbeat);
+      heartbeat = 0;
+    }
+  };
+
+  var watchSuspects = function () {
+    var t = now();
+    if (t - lastBeat > LATE_HEARTBEAT_MS) onTimeBeats = 0;
+    else onTimeBeats++;
+    lastBeat = t;
+    if (!hasSuspects || onTimeBeats < CONFIRM_HEARTBEATS) return;
+    var result = chargeSuspects(
+      readSessions(storage),
+      readReductions(storage),
+      suspects,
+      game,
+      t
+    );
+    writeSessions(storage, result.sessions);
+    writeReductions(storage, result.reductions);
+    suspects = {};
+    hasSuspects = false;
+  };
+
+  var tick = function () {
+    write('running');
+    watchSuspects();
+  };
+
+  var markRunning = function () {
+    if (crashed) return;
+    write('running');
+    lastBeat = now();
+    onTimeBeats = 0;
+    if (!heartbeat) heartbeat = env.window.setInterval(tick, HEARTBEAT_MS);
+  };
+
+  var markHidden = function () {
+    stopHeartbeat();
+    write('hidden');
+  };
+
+  env.document.addEventListener('visibilitychange', function () {
+    if (env.document.visibilityState === 'hidden') markHidden();
+    else markRunning();
+  });
+  env.window.addEventListener('pagehide', markHidden);
+  env.window.addEventListener('pageshow', function (e) {
+    if (e.persisted && env.document.visibilityState !== 'hidden') markRunning();
+  });
+
+  if (env.document.visibilityState === 'hidden') write('hidden');
+  else markRunning();
+
+  return {
+    previousCrash: previousCrash,
+    reduction: reduction,
+    shaderSafeMode: shaderSafeMode,
+    resumeShaders: function () {
+      return clearGpuLosses(storage, game, now());
+    },
+    noteGpuLoss: function () {
+      if (gpuLossNoted) return;
+      gpuLossNoted = true;
+      recordGpuLoss(storage, game, now(), now());
+    },
+    setPhase: function (name) {
+      phase = name;
+      if (heartbeat) write('running');
+    },
+    markCrashed: function (kind, reason) {
+      if (crashed) return;
+      stopHeartbeat();
+      var text =
+        reason == null ? null : String(reason).slice(0, MAX_REASON_LENGTH);
+      write('crashed', { kind: String(kind), reason: text });
+      crashed = true;
+    },
+  };
+}
+
+
+      const bundleBase = (() => {
+        const u = new URL(window.location.href);
+        u.hash = ""; u.search = "";
+        let p = u.pathname;
+        if (!p.endsWith("/")) {
+          const seg = p.substring(p.lastIndexOf("/") + 1);
+          p = seg.includes(".") ? p.substring(0, p.lastIndexOf("/") + 1) : p + "/";
+        }
+        u.pathname = p;
+        return u.href;
+      })();
+      window.__unityStudioBundleBase = bundleBase;
+
+      const storageOrNull = (name) => {
+        try {
+          return window[name];
+        } catch (e) {
+          return null;
+        }
+      };
+      const sessionTracking = startSessionTracking({
+        window,
+        document,
+        storage: storageOrNull("localStorage"),
+        tabStorage: storageOrNull("sessionStorage"),
+        game: new URL(bundleBase).pathname,
+      });
+      window.__unityStudioSession = sessionTracking;
+      window.__studioShaderSafeMode = () => sessionTracking.shaderSafeMode;
+      const safeModeBanner = document.getElementById("shader-safe-mode");
+      let userGraphs = 0;
+      window.__studioShaderSafeModeReport = (scope, registered, turnedOff) => {
+        userGraphs = registered;
+        safeModeBanner.hidden = !(sessionTracking.shaderSafeMode && turnedOff > 0);
+      };
+      safeModeBanner.querySelector("button").onclick = () => {
+        if (sessionTracking.resumeShaders()) {
+          location.reload();
+          return;
+        }
+        console.warn("[static-player] could not forget the GPU losses; custom shaders stay off");
+        safeModeBanner.querySelector("span").textContent =
+          "Custom shaders could not be turned back on: this browser is not letting the page save.";
+      };
+      window.addEventListener("studio:gpu-device-lost", () => {
+        if (userGraphs > 0) sessionTracking.noteGpuLoss();
+      });
+      if (sessionTracking.previousCrash) {
+        console.warn("[static-player] the previous session ended without a clean exit:",
+          sessionTracking.previousCrash, "texture reduction now", sessionTracking.reduction);
+      }
+
+      (async () => {
+        installAudioAutoplayGuard();
+
+        let stallTimer = 0;
+        let revealed = false;
+        let failed = false;
+
+        const failTerminally = (message) => {
+          if (failed) return;
+          failed = true;
+          clearTimeout(stallTimer);
+          if (window.__unityStudioPrefetch) window.__unityStudioPrefetch.clear();
+          const label = document.getElementById("label");
+          if (label) {
+            label.textContent = message;
+            label.classList.add("failed");
+          }
+          const stallText = document.getElementById("stall-text");
+          if (stallText) stallText.hidden = true;
+          const stall = document.getElementById("stall");
+          if (stall) stall.hidden = false;
+        };
+
+        try {
+          const loading = document.getElementById("loading");
+          const label = document.getElementById("label");
+          const barFill = document.querySelector("#bar > div");
+          const canvas = document.getElementById("unity-canvas");
+          const stall = document.getElementById("stall");
+          const nameEl = document.getElementById("name");
+
+          const setProgress = (p) => { barFill.style.width = Math.round(p * 100) + "%"; };
+
+          const stopStall = () => {
+            clearTimeout(stallTimer);
+            stall.hidden = true;
+          };
+
+          const STALL_MS = 60000;
+          const armStall = () => {
+            if (revealed || failed) return;
+            clearTimeout(stallTimer);
+            stall.hidden = true;
+            stallTimer = setTimeout(() => {
+              if (revealed || failed) return;
+              stall.hidden = false;
+            }, STALL_MS);
+          };
+
+          const reveal = () => {
+            window.cosSpark.report();
+            if (revealed) return;
+            revealed = true;
+            stopStall();
+            setProgress(1);
+            loading.classList.add("hidden");
+            loading.inert = true;
+            canvas.classList.add("ready");
+            sessionTracking.setPhase("playing");
+          };
+
+          armStall();
+
+
+          const ENGINE_SIZES = {"data":6968741,"wasm":8935852,"framework":82496,"loader":28470};
+          const engineBytes =
+            (ENGINE_SIZES.data || 0) + (ENGINE_SIZES.wasm || 0) +
+            (ENGINE_SIZES.framework || 0) + (ENGINE_SIZES.loader || 0);
+          const progressModel = createBootProgressModel({ engineBytes: engineBytes });
+
+          const prefetch = createPrefetchState(planPrefetch(null));
+          window.__unityStudioPrefetch = prefetch;
+          const byteFetcher = createByteFetcher({ store: createAssetByteStore() });
+          const buildUrl = (name) => new URL("Build/" + name, bundleBase).href;
+
+          window.unityLite = window.unityLite || {};
+
+          const webGpuAdapterPromise = (async () => {
+            try {
+              return navigator.gpu
+                ? await navigator.gpu.requestAdapter({
+                    powerPreference: "high-performance",
+                    featureLevel: "compatibility",
+                  })
+                : null;
+            } catch (e) {
+              console.warn("[static-player] WebGPU probe failed:", e);
+              return null;
+            }
+          })();
+
+          const qualityTier = openTierStore(window, bundleBase);
+          window.__unityStudioQuality = qualityTier;
+
+          const gpuCapsPromise = (async () => {
+            const adapter = await webGpuAdapterPromise;
+            const caps = probeGpuCaps(
+              adapter,
+              () => {
+                const c = document.createElement("canvas");
+                c.dataset.gpuMonitorIgnore = "";
+                return c.getContext("webgl2") || c.getContext("webgl");
+              },
+              DEVICE_TABLE,
+              qualityTier.read(),
+              textureBudgetMode(location.search, (m) => console.warn(m))
+            );
+            window.__unityStudioGpuCaps = caps;
+            return caps;
+          })();
+
+          const readBundleFile = (name, files = [name]) => {
+            const read = (file) => {
+              const job = byteFetcher.request({
+                url: new URL(file, bundleBase).href,
+                init: { cache: "no-cache" },
+                priority: "now",
+              });
+              return job.promise
+                .then((result) => {
+                  if (result.status !== "ok") return null;
+                  const decoder = new TextDecoder();
+                  let text = "";
+                  for (const chunk of result.chunks) text += decoder.decode(chunk, { stream: true });
+                  return text + decoder.decode();
+                })
+                .catch(() => null)
+                .finally(() => job.release());
+            };
+            return files
+              .reduce((got, file) => got.then((text) => (text !== null ? text : read(file))), Promise.resolve(null))
+              .then((text) => {
+                prefetch.publishText(name, text);
+                return text;
+              });
+          };
+
+          const gameTextReady = readBundleFile("game.json", ["game.json"]);
+          const manifestTextReady = readBundleFile("manifest.json");
+
+          const startPrefetch = (manifest, caps, game) => {
+            if (!manifest || failed) return;
+            const budgeted = withTextureBudget(manifest, caps, game);
+            const plan = planPrefetch(manifest, budgeted, game);
+            const withEntries = createPrefetchState(plan);
+            withEntries.texts = prefetch.texts;
+            Object.assign(prefetch, withEntries);
+            setProgress(progressModel.setAssetBytes(plan.totalBytes));
+            void runPrefetch(plan, prefetch, {
+              base: String(bundleBase),
+              fetcher: byteFetcher,
+              onEvent: (d) => {
+                setProgress(progressModel.update("assets", { loadedBytes: d.loadedBytes }));
+                armStall();
+              },
+            });
+          };
+
+          const paintBackdrop = async (href) => {
+            const img = new Image();
+            img.fetchPriority = "high";
+            img.src = href;
+            await img.decode();
+            const backdrop = document.getElementById("backdrop");
+            backdrop.style.backgroundImage = `url("${img.src}")`;
+            backdrop.classList.add("has-image");
+          };
+
+          const bundleReady = (async () => {
+            let manifest = null;
+            try {
+              const [gameText, manifestText] = await Promise.all([
+                gameTextReady,
+                manifestTextReady,
+              ]);
+              let game = null;
+              try {
+                game = gameText ? JSON.parse(gameText) : null;
+              } catch (e) {
+                console.warn("[static-player] game.json could not be parsed:", e);
+              }
+              manifest = manifestText ? JSON.parse(manifestText) : null;
+
+              const rel = resolveLoadingImage(game, manifest);
+              const backdropPainted = rel
+                ? paintBackdrop(new URL(rel, bundleBase).href).catch((e) => {
+                    console.warn("[static-player] backdrop could not be shown:", e);
+                  })
+                : null;
+
+              startPrefetch(manifest, await gpuCapsPromise, game);
+
+              if (!manifest) setProgress(progressModel.setAssetBytes(0));
+              const name = readGameName(game);
+              if (name) {
+                nameEl.textContent = name;
+                document.title = name;
+              }
+              await backdropPainted;
+            } catch (e) {
+              console.warn("[static-player] loading screen fell back to default:", e);
+              for (const key of ["game.json", "manifest.json"])
+                prefetch.publishText(key, null);
+            }
+            return manifest;
+          })();
+
+          const bootEvents = [];
+          window.addEventListener("unity-studio-boot", (ev) => {
+            bootEvents.push(ev.detail);
+            if (failed) return;
+            const d = ev.detail || {};
+            const failure = bootFailureMessage(d);
+            if (failure) {
+              sessionTracking.markCrashed("boot-failed", d.failureReason || failure);
+              failTerminally(failure);
+              return;
+            }
+            if (shouldReveal(d)) {
+              reveal();
+              return;
+            }
+            setProgress(progressModel.applyBootDetail(d));
+            const status = bootStatusLabel(d);
+            if (status) label.textContent = status;
+            armStall();
+          });
+
+          const webGpuBlockedPromise = webGpuAdapterPromise.then((adapter) => !adapter);
+
+          const gpuMonitorReady = window.cosSpark.url("gpu-monitor.js").then((src) => import(src)).catch((e) => {
+            console.error("[static-player] gpu-monitor.js failed to load - GPU crash recovery disabled"
+              + " and the iOS Safari WebGPU workaround is missing (WebGPU builds may render black on iOS):", e);
+          });
+
+          const cosEngineUrls = Promise.all([
+            window.cosSpark.url("Build/unity-studio.data"),
+            window.cosSpark.url("Build/unity-studio.framework.js"),
+            window.cosSpark.url("Build/unity-studio.wasm"),
+          ]);
+          const loaderSrc = await window.cosSpark.url("Build/unity-studio.loader.js");
+          const loaderReady = new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = loaderSrc;
+            s.onload = resolve;
+            s.onerror = () => reject(new Error("failed to load Unity loader"));
+            document.body.appendChild(s);
+          });
+
+          await Promise.all([gpuMonitorReady, loaderReady]);
+
+          if (!window.createUnityInstance) throw new Error("createUnityInstance not found");
+
+          if (await webGpuBlockedPromise) {
+            failTerminally(
+              "This game requires WebGPU to function properly. Your browser seems to only support WebGL."
+            );
+            return;
+          }
+
+          const [cosDataUrl, cosFrameworkUrl, cosCodeUrl] = await cosEngineUrls;
+          const unityInstance = await window.createUnityInstance(
+            canvas,
+            {
+              dataUrl: cosDataUrl,
+              cacheControl: (url) =>
+                url === cosDataUrl && !url.startsWith("blob:") ? "must-revalidate" : "no-store",
+              frameworkUrl: cosFrameworkUrl,
+              codeUrl: cosCodeUrl,
+              streamingAssetsUrl: "StreamingAssets",
+              companyName: "Unity Technologies",
+              productName: "Unity Studio",
+              productVersion: "0.2.0",
+              showBanner: (msg, type) => {
+                if (type === "error") {
+                  console.error("[static-player] engine error:", msg);
+                  if (isOutOfMemory(msg)) {
+                    sessionTracking.markCrashed("engine-error", msg);
+                  }
+                } else if (type === "warning") {
+                  console.warn("[static-player] engine warning:", msg);
+                } else {
+                  console.info("[static-player] engine:", msg);
+                }
+              },
+              errorHandler: (message, filename, lineno) => {
+                if (isOutOfMemory(message)) {
+                  sessionTracking.markCrashed("engine-error", message);
+                }
+                return false;
+              }
+            },
+            (p) => { setProgress(progressModel.update("engine", { unityProgress: p })); armStall(); }
+          );
+
+let wasmHeapBaseline = Infinity;
+const bootPhaseStats = {};
+let activePhase = null;
+
+const recordBootEvent = ({ phase, wasmHeapSizeMB, timestamp, ready }) => {
+  if (ready) {
+    if (activePhase && bootPhaseStats[activePhase]?.durationMs === 0) {
+      bootPhaseStats[activePhase].durationMs =
+        performance.now() - bootPhaseStats[activePhase].beginTimestamp;
+    }
+    activePhase = null;
+    return;
+  }
+  if (!phase) return;
+  const now = timestamp || performance.now();
+  wasmHeapBaseline = Math.min(wasmHeapBaseline, wasmHeapSizeMB);
+  if (activePhase && activePhase !== phase) {
+    bootPhaseStats[activePhase].durationMs =
+      now - bootPhaseStats[activePhase].beginTimestamp;
+  }
+  if (!bootPhaseStats[phase]) {
+    bootPhaseStats[phase] = {
+      begin: wasmHeapSizeMB,
+      beginTimestamp: now,
+      end: 0,
+      endTimestamp: now,
+      durationMs: 0,
+    };
+  } else {
+    const current = bootPhaseStats[phase];
+    current.end = wasmHeapSizeMB;
+    current.endTimestamp = now;
+  }
+  activePhase = phase;
+};
+
+if (typeof bootEvents !== 'undefined') {
+  for (const detail of bootEvents) recordBootEvent(detail);
+}
+window.addEventListener('unity-studio-boot', (ev) =>
+  recordBootEvent(ev.detail)
+);
+
+const diagParam = new URLSearchParams(window.location.search).get('diag');
+const diagFull = diagParam === 'full';
+const diagMin = diagParam === 'min';
+
+const NBSP = '\xa0';
+
+const fmtNum = (num) => Number(num || 0).toFixed(1);
+
+const formatBytes = (bytes) => {
+  if (bytes >= 1024 ** 3) return fmtNum(bytes / 1024 ** 3) + NBSP + 'GB';
+  if (bytes >= 1024 ** 2) return fmtNum(bytes / 1024 ** 2) + NBSP + 'MB';
+  if (bytes >= 1024) return fmtNum(bytes / 1024) + NBSP + 'KB';
+  return fmtNum(bytes) + NBSP + 'B';
+};
+
+const formatBytesInfo = (bytes) => {
+  if (bytes >= 1024 ** 3)
+    return { value: fmtNum(bytes / 1024 ** 3), unit: 'GB' };
+  if (bytes >= 1024 ** 2)
+    return { value: fmtNum(bytes / 1024 ** 2), unit: 'MB' };
+  if (bytes >= 1024) return { value: fmtNum(bytes / 1024), unit: 'KB' };
+  return { value: fmtNum(bytes), unit: 'B' };
+};
+
+const formatUsage = (spend, frame) =>
+  `${spend.toFixed(2)}${NBSP}ms (${(frame > 0 ? (spend / frame) * 100 : 0).toFixed(2)}%)`;
+
+const createDiagnosticsRow = (container, labelText, spanId, indent) => {
+  const row = document.createElement('div');
+  row.className = 'data-row';
+  container.appendChild(row);
+
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = labelText;
+
+  const data = document.createElement('div');
+  data.className = 'data';
+
+  const span = document.createElement('span');
+  span.id = spanId;
+  data.appendChild(span);
+
+  if (indent) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'indented';
+    row.appendChild(wrapper);
+    wrapper.appendChild(label);
+  } else {
+    row.appendChild(label);
+  }
+  row.appendChild(data);
+};
+
+const GraphPanel = (
+  name,
+  fontColor,
+  backgroundColor,
+  initMin,
+  initMax,
+  seedMin
+) => {
+  let min = seedMin ?? initMin ?? Infinity;
+  let max = initMax ?? 0;
+
+  let pixelRatio = Math.round(window.devicePixelRatio || 1);
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+    pixelRatio = 1;
+  }
+
+  const W = 250 * pixelRatio;
+  const headerH = 30 * pixelRatio;
+  const footerH = 20 * pixelRatio;
+  const graphX = 8 * pixelRatio;
+  const graphY = headerH;
+  const graphW = 234 * pixelRatio;
+  const graphH = 140 * pixelRatio;
+  const H = headerH + graphH + footerH;
+  const nameX = 6 * pixelRatio;
+  const nameY = 6 * pixelRatio;
+  const footerY = headerH + graphH + 4 * pixelRatio;
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'diagnostics-graph-canvas';
+  canvas.width = W;
+  canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  const fontBold = `bold ${18 * pixelRatio}px Helvetica,Arial,sans-serif`;
+  const fontSmall = `${16 * pixelRatio}px Helvetica,Arial,sans-serif`;
+  ctx.font = fontBold;
+  ctx.textBaseline = 'top';
+
+  const drawInitial = () => {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = backgroundColor;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = fontColor;
+    ctx.fillText(name, nameX, nameY);
+    ctx.fillRect(graphX, graphY, graphW, graphH);
+    ctx.fillStyle = backgroundColor;
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(graphX, graphY, graphW, graphH);
+  };
+
+  drawInitial();
+
+  return {
+    dom: canvas,
+    reset() {
+      min = initMin ?? Infinity;
+      max = initMax ?? 0;
+      drawInitial();
+    },
+    update(value, unitMeasure) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+
+      ctx.fillStyle = backgroundColor;
+      ctx.globalAlpha = 1;
+      ctx.fillRect(0, 0, W, headerH);
+
+      ctx.font = fontBold;
+      ctx.fillStyle = fontColor;
+      ctx.textAlign = 'left';
+      ctx.fillText(name, nameX, nameY);
+
+      ctx.textAlign = 'right';
+      const valueStr = unitMeasure
+        ? `${fmtNum(value)} ${unitMeasure}`
+        : fmtNum(value);
+      ctx.fillText(valueStr, W - 10, nameY);
+
+      ctx.drawImage(
+        canvas,
+        graphX + pixelRatio,
+        graphY,
+        graphW - pixelRatio,
+        graphH,
+        graphX,
+        graphY,
+        graphW - pixelRatio,
+        graphH
+      );
+      ctx.fillRect(graphX + graphW - pixelRatio, graphY, pixelRatio, graphH);
+
+      ctx.fillStyle = backgroundColor;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(
+        graphX + graphW - pixelRatio,
+        graphY,
+        pixelRatio,
+        Math.round((1 - value / max) * graphH)
+      );
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = backgroundColor;
+      ctx.fillRect(0, headerH + graphH, W, footerH);
+      ctx.font = fontSmall;
+      ctx.fillStyle = fontColor;
+      ctx.globalAlpha = 0.7;
+      ctx.textAlign = 'left';
+      ctx.fillText(`Range ${fmtNum(min)} - ${fmtNum(max)}`, nameX, footerY);
+      ctx.globalAlpha = 1;
+    },
+  };
+};
+
+const createGraphContainer = () => {
+  const container = document.createElement('div');
+  container.style.cssText = 'cursor:pointer;display:contents';
+
+  const panels = [];
+
+  const addPanel = (panel) => {
+    container.appendChild(panel.dom);
+    panels.push(panel);
+    return panel;
+  };
+
+  const fpsPanel = addPanel(GraphPanel('FPS', '#0ff', '#002'));
+  const cpuPanel = addPanel(GraphPanel('CPU Usage', '#0f0', '#020', 0, 100));
+  const jsMemPanel = addPanel(GraphPanel('Used JS Heap', '#f60', '#201'));
+  const wasmMemPanel = addPanel(
+    GraphPanel(
+      'Used Wasm Heap',
+      '#ff0',
+      '#020',
+      undefined,
+      undefined,
+      wasmHeapBaseline
+    )
+  );
+
+  const clearBtn = document.createElement('button');
+  clearBtn.textContent = 'Clear';
+  clearBtn.className = 'diagnostics-graph-clear-btn';
+  clearBtn.addEventListener('click', () => {
+    panels.forEach((p) => p.reset());
+  });
+  container.appendChild(clearBtn);
+
+  for (let i = 0; i < panels.length; i++) {
+    container.children[i].style.margin = '1em';
+  }
+
+  return {
+    dom: container,
+    plotGraph(metrics) {
+      fpsPanel.update(metrics.fps);
+
+      const cpu = metrics.cpu;
+      if (cpu?.currentFrameWallMs > 0) {
+        cpuPanel.update(
+          (cpu.currentFrameCpuMs / cpu.currentFrameWallMs) * 100,
+          '%'
+        );
+      }
+
+      const wasmMB = metrics.usedWASMHeapSize / 1024 ** 2;
+      wasmMemPanel.update(wasmMB, 'MB');
+
+      if (!isNaN(metrics.usedJSHeapSize)) {
+        const info = formatBytesInfo(metrics.usedJSHeapSize);
+        jsMemPanel.update(info.value, info.unit);
+      }
+    },
+  };
+};
+
+const unityDiagnostics = (() => {
+  let overlayOpen = false;
+  let intervalId = 0;
+  let graphStats = null;
+  let closeFn = null;
+  let graphVisible = false;
+  let toggleBtn = null;
+
+  const open = (getMetrics, btn) => {
+    if (btn) toggleBtn = btn;
+    if (overlayOpen) return;
+
+    let overlay = document.getElementById('diagnostics-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'diagnostics-overlay';
+      document.body.appendChild(overlay);
+
+      if (toggleBtn) overlay.appendChild(toggleBtn);
+
+      const summary = document.createElement('div');
+      summary.id = 'diagnostics-summary';
+      overlay.appendChild(summary);
+
+      const graphDiv = document.createElement('div');
+      graphDiv.id = 'diagnostics-graph';
+      graphDiv.style.display = 'none';
+      overlay.appendChild(graphDiv);
+
+      createDiagnosticsRow(summary, 'Total JS Heap', 'jsTotalMem', false);
+      createDiagnosticsRow(summary, 'Used JS Heap', 'jsUsedMem', true);
+      createDiagnosticsRow(summary, 'Total Wasm Heap', 'wasmTotalMem', false);
+      createDiagnosticsRow(summary, 'Used Wasm Heap', 'wasmUsedMem', true);
+
+      for (const phase in bootPhaseStats) {
+        const info = bootPhaseStats[phase];
+        const label = phase.charAt(0).toUpperCase() + phase.slice(1);
+        const id = `wasmHeap${label}`;
+        const durationStr =
+          Math.abs(info.durationMs) < 1e-4
+            ? ''
+            : ` (${(info.durationMs / 1000).toFixed(2)} s)`;
+        createDiagnosticsRow(summary, `${label}${durationStr}`, id, true);
+        const span = document.getElementById(id);
+        span.textContent = formatBytes(info.begin * 1024 * 1024);
+        if (info.end > 0 && info.begin !== info.end) {
+          span.textContent += ` → ${formatBytes(info.end * 1024 * 1024)}`;
+        }
+      }
+
+      createDiagnosticsRow(summary, 'CPU Usage', 'currentFrameCpuTime', false);
+      createDiagnosticsRow(summary, 'FPS', 'fps', true);
+      createDiagnosticsRow(
+        summary,
+        'Avg. FPS (10 s)',
+        'movingAverageFps',
+        true
+      );
+      createDiagnosticsRow(
+        summary,
+        '# of Frame Stalls',
+        'numJankedFrames',
+        true
+      );
+
+      if (diagFull) {
+        createDiagnosticsRow(summary, 'Draw Calls', 'drawCalls', false);
+        createDiagnosticsRow(summary, 'Vertices', 'vertices', true);
+        createDiagnosticsRow(summary, 'Used GPU Memory', 'gpuMemory', true);
+      }
+
+      window.assetBreakdown?.attach(summary);
+
+      const graphBtn = document.createElement('button');
+      graphBtn.id = 'diagnostics-graph-btn';
+      graphBtn.textContent = '>';
+      graphBtn.addEventListener('click', () => {
+        graphVisible = !graphVisible;
+        graphDiv.style.display = graphVisible ? '' : 'none';
+        graphBtn.textContent = graphVisible ? '<' : '>';
+        graphBtn.title = graphVisible ? 'Hide Graphs' : 'Show Graphs';
+      });
+      overlay.insertBefore(graphBtn, graphDiv);
+
+      graphStats = createGraphContainer();
+      graphDiv.appendChild(graphStats.dom);
+    }
+
+    const totalJSMemDiv = document.getElementById('jsTotalMem');
+    const usedJSMemDiv = document.getElementById('jsUsedMem');
+    const totalWASMHeapDiv = document.getElementById('wasmTotalMem');
+    const usedWASMHeapDiv = document.getElementById('wasmUsedMem');
+    const movingAverageFpsDiv = document.getElementById('movingAverageFps');
+    const fpsDiv = document.getElementById('fps');
+    const numJankedFramesDiv = document.getElementById('numJankedFrames');
+    const currentFrameCpuTimeDiv = document.getElementById(
+      'currentFrameCpuTime'
+    );
+    const drawCallsDiv = document.getElementById('drawCalls');
+    const verticesDiv = document.getElementById('vertices');
+    const gpuMemoryDiv = document.getElementById('gpuMemory');
+
+    const update = () => {
+      const mi = getMetrics();
+      const jsMemAvailable =
+        !isNaN(mi.totalJSHeapSize) && !isNaN(mi.usedJSHeapSize);
+      totalJSMemDiv.textContent = jsMemAvailable
+        ? formatBytes(mi.totalJSHeapSize)
+        : 'N/A';
+      usedJSMemDiv.textContent = jsMemAvailable
+        ? formatBytes(mi.usedJSHeapSize)
+        : 'N/A';
+      totalWASMHeapDiv.textContent = formatBytes(mi.totalWASMHeapSize);
+      usedWASMHeapDiv.textContent = formatBytes(mi.usedWASMHeapSize);
+
+      currentFrameCpuTimeDiv.textContent = mi.cpu
+        ? formatUsage(mi.cpu.currentFrameCpuMs, mi.cpu.currentFrameWallMs)
+        : 'N/A';
+      movingAverageFpsDiv.textContent = mi.movingAverageFps.toFixed(2);
+      fpsDiv.textContent = mi.fps.toFixed(2);
+      numJankedFramesDiv.textContent = mi.numJankedFrames;
+
+      if (diagFull) {
+        const gpu = window.gpuStats;
+        drawCallsDiv.textContent = gpu ? gpu.drawCalls.toLocaleString() : 'N/A';
+        verticesDiv.textContent = gpu ? gpu.vertices.toLocaleString() : 'N/A';
+        gpuMemoryDiv.textContent =
+          gpu?.gpuMemoryUsed >= 0 ? formatBytes(gpu.gpuMemoryUsed) : 'N/A';
+      }
+
+      window.assetBreakdown?.update();
+      if (graphVisible) graphStats.plotGraph(mi);
+    };
+
+    intervalId = setInterval(update, 1000);
+    overlay.style.display = '';
+    if (diagFull) window.gpuStats?.enable();
+    if (toggleBtn) toggleBtn.textContent = 'X';
+    overlayOpen = true;
+
+    closeFn = () => {
+      clearInterval(intervalId);
+      intervalId = 0;
+      if (diagFull) window.gpuStats?.disable();
+      overlay.style.display = 'none';
+      if (toggleBtn) {
+        toggleBtn.textContent = 'Diag';
+        document.body.appendChild(toggleBtn);
+      }
+      overlayOpen = false;
+    };
+  };
+
+  const openMinimal = (getMetrics, btn) => {
+    if (btn) toggleBtn = btn;
+    if (overlayOpen) return;
+
+    let overlay = document.getElementById('diagnostics-overlay');
+    let fpsPanel = null;
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'diagnostics-overlay';
+      overlay.classList.add('diag-min');
+      document.body.appendChild(overlay);
+
+      if (toggleBtn) overlay.appendChild(toggleBtn);
+
+      fpsPanel = (() => {
+        let min = Infinity;
+        let max = 0;
+        let pr = Math.round(window.devicePixelRatio || 1);
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) pr = 1;
+
+        const W = 250 * pr;
+        const hdrH = 24 * pr;
+        const ftrH = 6 * pr;
+        const gX = 8 * pr;
+        const gY = hdrH;
+        const gW = 234 * pr;
+        const gH = 140 * pr;
+        const H = hdrH + gH + ftrH;
+        const nameX = 6 * pr;
+        const nameY = 4 * pr;
+
+        const cv = document.createElement('canvas');
+        cv.className = 'diagnostics-graph-canvas';
+        cv.width = W;
+        cv.height = H;
+
+        const cx = cv.getContext('2d');
+        const fB = `bold ${16 * pr}px Helvetica,Arial,sans-serif`;
+        cx.font = fB;
+        cx.textBaseline = 'top';
+
+        const drawBg = () => {
+          cx.globalAlpha = 1;
+          cx.fillStyle = '#002';
+          cx.fillRect(0, 0, W, H);
+          cx.fillStyle = '#0ff';
+          cx.textAlign = 'center';
+          cx.fillText('FPS', W / 2, nameY);
+          cx.fillRect(gX, gY, gW, gH);
+          cx.fillStyle = '#002';
+          cx.globalAlpha = 0.5;
+          cx.fillRect(gX, gY, gW, gH);
+        };
+        drawBg();
+
+        return {
+          dom: cv,
+          reset() {
+            min = Infinity;
+            max = 0;
+            drawBg();
+          },
+          update(value) {
+            min = Math.min(min, value);
+            max = Math.max(max, value);
+
+            cx.fillStyle = '#002';
+            cx.globalAlpha = 1;
+            cx.fillRect(0, 0, W, hdrH);
+
+            cx.font = fB;
+            cx.fillStyle = '#0ff';
+            cx.textAlign = 'center';
+            cx.fillText(
+              `FPS ${fmtNum(value)} (${fmtNum(min)}–${fmtNum(max)})`,
+              W / 2,
+              nameY
+            );
+
+            cx.drawImage(cv, gX + pr, gY, gW - pr, gH, gX, gY, gW - pr, gH);
+            cx.fillRect(gX + gW - pr, gY, pr, gH);
+            cx.fillStyle = '#002';
+            cx.globalAlpha = 0.5;
+            cx.fillRect(
+              gX + gW - pr,
+              gY,
+              pr,
+              Math.round((1 - value / max) * gH)
+            );
+            cx.globalAlpha = 1;
+          },
+        };
+      })();
+
+      overlay.appendChild(fpsPanel.dom);
+
+      const clearBtn = document.createElement('button');
+      clearBtn.textContent = 'C';
+      clearBtn.className = 'diag-min-clear-btn';
+      clearBtn.title = 'Clear';
+      clearBtn.addEventListener('click', () => {
+        fpsPanel.reset();
+      });
+      overlay.appendChild(clearBtn);
+
+      const cpuRow = document.createElement('div');
+      cpuRow.id = 'diagnostics-min-cpu';
+      overlay.appendChild(cpuRow);
+    } else {
+      fpsPanel = overlay.__fpsPanel;
+    }
+    overlay.__fpsPanel = fpsPanel;
+
+    const cpuRow = document.getElementById('diagnostics-min-cpu');
+
+    const update = () => {
+      const mi = getMetrics();
+      fpsPanel.update(mi.fps);
+      cpuRow.textContent = mi.cpu
+        ? `CPU ${formatUsage(mi.cpu.currentFrameCpuMs, mi.cpu.currentFrameWallMs)}`
+        : 'CPU N/A';
+    };
+
+    intervalId = setInterval(update, 1000);
+    overlay.style.display = '';
+    if (toggleBtn) toggleBtn.textContent = 'X';
+    overlayOpen = true;
+
+    closeFn = () => {
+      clearInterval(intervalId);
+      intervalId = 0;
+      overlay.style.display = 'none';
+      if (toggleBtn) {
+        toggleBtn.textContent = 'Diag';
+        document.body.appendChild(toggleBtn);
+      }
+      overlayOpen = false;
+    };
+  };
+
+  return {
+    toggle(getMetrics, btn) {
+      if (overlayOpen && closeFn) closeFn();
+      else if (diagMin) openMinimal(getMetrics, btn);
+      else open(getMetrics, btn);
+    },
+  };
+})();
+
+if (diagParam != null) {
+  const style = document.createElement('style');
+  style.textContent = `
+#diagnostics-toggle{position:fixed;top:0;left:0;z-index:10000;font-family:arial,sans-serif;font-size:11px;padding:2px 8px;cursor:pointer;border:none;background:rgba(200,200,200,.92);color:#090909;border-bottom-right-radius:4px}
+#diagnostics-overlay #diagnostics-toggle{position:absolute;top:0;left:0;z-index:1;border-radius:0;border-bottom-right-radius:4px}
+#diagnostics-overlay{position:fixed;top:0;left:0;z-index:10000;height:25vh;min-height:60px;max-height:80vh;width:fit-content;max-width:100vw;color:#090909;background:rgba(200,200,200,.92);display:flex;align-items:stretch;font-family:arial,sans-serif;font-size:11px;overflow:hidden;resize:vertical}
+#diagnostics-summary{display:flex;flex-flow:column;margin:0;padding:16px 10px 6px 10px;row-gap:1px;width:300px;min-width:200px;max-width:40vw;overflow-y:auto;border-right:3px solid gray;flex-shrink:0}
+#diagnostics-summary::-webkit-scrollbar{-webkit-appearance:none}
+#diagnostics-summary::-webkit-scrollbar:vertical{width:6px}
+#diagnostics-summary::-webkit-scrollbar-thumb{border-radius:6px;background-color:rgba(0,0,0,.4)}
+#diagnostics-graph{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:4px;padding:4px;overflow-y:auto}
+#diagnostics-graph::-webkit-scrollbar{-webkit-appearance:none}
+#diagnostics-graph::-webkit-scrollbar:vertical{width:6px}
+#diagnostics-graph::-webkit-scrollbar-thumb{border-radius:6px;background-color:rgba(0,0,0,.4)}
+.diagnostics-graph-canvas{width:140px;height:auto}
+.data-row{display:flex;line-height:1.3}
+.label{display:flex;flex:2 1 auto;white-space:nowrap}
+.indented{display:flex;flex:2 1 auto;margin-left:0.8em}
+.data{display:flex;flex:1 1 auto;justify-content:right;white-space:nowrap}
+.diagnostics-graph-clear-btn{font-family:arial,sans-serif;font-size:10px;padding:2px 8px;margin:4px;cursor:pointer;border:1px solid #999;background:#ddd;color:#333;border-radius:3px;align-self:flex-start}
+#diagnostics-graph-btn{font-size:14px;padding:0 4px;align-self:stretch;cursor:pointer;border:none;background:rgba(0,0,0,.08);color:#333}
+@media(max-width:600px){#diagnostics-overlay{font-size:9px}#diagnostics-summary{width:180px;min-width:140px;max-width:50vw}.diagnostics-graph-canvas{width:120px}}
+#diagnostics-overlay.diag-min{height:auto;min-height:auto;max-height:none;resize:none;flex-direction:column;padding:4px}
+#diagnostics-overlay.diag-min .diagnostics-graph-canvas{margin:0}
+#diagnostics-min-cpu{padding:2px 6px}
+.diag-min-clear-btn{position:absolute;top:0;right:0;z-index:1;font-family:arial,sans-serif;font-size:11px;padding:2px 8px;cursor:pointer;border:none;background:rgba(200,200,200,.92);color:#090909;border-bottom-left-radius:4px}`;
+  document.head.appendChild(style);
+
+  const diagnosticsButton = document.createElement('button');
+  diagnosticsButton.textContent = 'Diag';
+  diagnosticsButton.id = 'diagnostics-toggle';
+  canvas.after(diagnosticsButton);
+  diagnosticsButton.onclick = () => {
+    unityDiagnostics.toggle(unityInstance.GetMetricsInfo, diagnosticsButton);
+  };
+
+  if (diagMin) {
+    unityDiagnostics.toggle(unityInstance.GetMetricsInfo, diagnosticsButton);
+  }
+}
+        } catch (err) {
+          console.error("[static-player] boot failed:", err);
+          const reason = err && err.message ? err.message : String(err);
+          sessionTracking.markCrashed(isOutOfMemory(reason) ? "load-failed" : "boot-failed", reason);
+          failTerminally("This game could not be started.");
+        }
+      })();
+    </script>
+  </body>
+</html>

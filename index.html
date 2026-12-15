@@ -1,0 +1,120 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Thomas Steiner
+SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unity Spark games with Cross-Origin Storage</title>
+    <style>
+      :root {
+        color-scheme: dark light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 42rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 0.25rem 0.75rem 0.25rem 0;
+        text-align: start;
+      }
+      td:nth-child(n + 2),
+      th:nth-child(n + 2) {
+        text-align: end;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Unity Spark games with Cross-Origin Storage</h1>
+    <p>
+      Two small Unity Spark games:
+      <a href="pac-maze-3d/">Pac-Maze 3D</a> and
+      <a href="site-scroller/">Site-scroller</a>. Spark games run on a generic
+      Unity Studio player, and each game brings only its own
+      <code>game.json</code>, asset manifest, and assets. So every Spark game on
+      the same player version ships the same engine files:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Resource</th>
+          <th>Wire (Brotli)</th>
+          <th>Decoded</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>unity-studio.wasm</code></td>
+          <td>8.9 MB</td>
+          <td>33.5 MB</td>
+        </tr>
+        <tr>
+          <td><code>unity-studio.data</code></td>
+          <td>7.0 MB</td>
+          <td>16.7 MB</td>
+        </tr>
+        <tr>
+          <td><code>unity-studio.framework.js</code></td>
+          <td>82 KB</td>
+          <td>414 KB</td>
+        </tr>
+        <tr>
+          <td><code>unity-studio.loader.js</code></td>
+          <td>28 KB</td>
+          <td>28 KB</td>
+        </tr>
+        <tr>
+          <td><code>gpu-monitor.js</code></td>
+          <td>26 KB</td>
+          <td>26 KB</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      These builds load the player files and the game assets through the
+      <a href="https://github.com/WICG/cross-origin-storage"
+        >Cross-Origin Storage API</a
+      >. Install the <a href="https://goo.gle/cos-extension">COS extension</a>,
+      play one game, then the other: the second game gets the player from COS
+      without downloading it again.
+    </p>
+    <p>
+      The same games are also served from a second origin. Each link below opens
+      the games on one of them:
+    </p>
+    <ul>
+      <li>
+        <a href="https://tomayac.github.io/unity-spark-cos/"
+          >tomayac.github.io</a
+        >
+      </li>
+      <li>
+        <a href="https://web-ai-community.github.io/unity-spark-cos/"
+          >web-ai-community.github.io</a
+        >
+      </li>
+    </ul>
+    <p>
+      A file stored with <code>origins: '*'</code> only reaches other sites once
+      its hash is on the
+      <a
+        href="https://github.com/WICG/cross-origin-storage/tree/main/public-hash-list"
+        >Public Hash List</a
+      >. The Unity Studio player isn't listed yet, so to share it between the
+      two origins, switch off the Public Hash List setting in the extension's
+      options.
+    </p>
+    <p>
+      <a href="https://github.com/tomayac/unity-spark-cos">Source</a>
+    </p>
+  </body>
+</html>
